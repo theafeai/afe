@@ -14,6 +14,9 @@ export * from "./alerts.ts";
 export * from "./retention.ts";
 // Event query filter and tenant resolution (AFE-14).
 export * from "./event-filter.ts";
+// Display tool and Activity feed (AFE-105, AFE-104).
+export * from "./display-tool.ts";
+export * from "./activity.ts";
 export * from "./tenant.ts";
 // Authentication extension point (AFE-27, ADR 0006).
 export * from "./auth.ts";

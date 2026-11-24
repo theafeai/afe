@@ -4,6 +4,7 @@ import { terraformActionsModule } from "../actions/terraform.ts";
 import { githubActionsModule } from "../actions/github.ts";
 import type { ConnectorModule } from "../context.ts";
 import { eventsApiModule } from "../api/events.ts";
+import { activityApiModule } from "../api/activity.ts";
 import { containmentModule } from "../containment/index.ts";
 import { correlationModule } from "../correlation/index.ts";
 import { driftModule } from "../drift/index.ts";
@@ -35,6 +36,8 @@ export const defaultModules: ConnectorModule[] = [
   healthModule,
   // Event query API (AFE-14).
   eventsApiModule,
+  // Activity feed (AFE-104).
+  activityApiModule,
   // Environment and service mapping (AFE-19).
   mappingModule,
   // Retention purge of expired events (ADR 0008).

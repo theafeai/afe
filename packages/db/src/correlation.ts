@@ -86,6 +86,16 @@ export async function listCorrelationEvents(
                     'imageOverrides', e.data #> '{change,imageOverrides}',
                     'removedImageOverrides', e.data #> '{change,removedImageOverrides}'))
                 ELSE e.data -> 'change' END,
+              -- What displayToolOf reads (AFE-105): linked run, creating app.
+              'run', CASE WHEN e.source = 'github' AND jsonb_typeof(e.data -> 'run') = 'object'
+                THEN jsonb_build_object('id', e.data #> '{run,id}') END,
+              'deployment', CASE WHEN e.source = 'github' AND e.action LIKE 'deployment.%'
+                THEN jsonb_build_object(
+                  'performedViaGithubApp', e.data #> '{deployment,performedViaGithubApp}',
+                  'creator', jsonb_build_object('login', e.data #> '{deployment,creator,login}')) END,
+              'status', CASE WHEN e.source = 'github' AND e.action LIKE 'deployment.%'
+                THEN jsonb_build_object(
+                  'performedViaGithubApp', e.data #> '{status,performedViaGithubApp}') END,
               'spec', CASE
                 WHEN e.source = 'argocd' AND e.data #> '{spec,imageOverrides}' IS NOT NULL
                 THEN jsonb_build_object('imageOverrides', e.data #> '{spec,imageOverrides}')

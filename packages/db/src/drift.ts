@@ -184,7 +184,10 @@ export async function purgeDriftFindingsBefore(
 }
 
 /** Complete evidence access is required; missing/purged or omitted evidence denies the finding. */
-function driftAccessSql(access: readonly EventAccessRule[] | undefined, params: unknown[]): string {
+export function driftAccessSql(
+  access: readonly EventAccessRule[] | undefined,
+  params: unknown[],
+): string {
   if (access === undefined) return "TRUE";
   if (access.length === 0) return "FALSE";
   params.push([...new Set(access.map((a) => a.source))]);

@@ -9,6 +9,10 @@
 import {
   actionPrefix,
   canonicalJson,
+  DEPLOYMENT_MIRROR_APPS,
+  GITHUB_ACTIONS_ACTION_PREFIXES,
+  GITHUB_ACTIONS_APP,
+  GITHUB_ACTIONS_DEPLOYMENT_ACTIONS,
   expandRefs,
   filterFingerprint,
   repositoryFilterKey,
@@ -27,6 +31,38 @@ export class InvalidCursorError extends Error {
   }
 }
 
+/** A SQL string literal for a code constant (never for request input). */
+function lit(v: string): string {
+  if (!/^[a-z0-9_.-]+$/.test(v)) throw new Error(`unsafe SQL constant ${JSON.stringify(v)}`);
+  return `'${v}'`;
+}
+
+/**
+ * SQL form of `displayToolOf` (`@afe/core` display-tool.ts) for alias `a`.
+ * Built from the same constants; tests check both against each other.
+ */
+export function displayToolSql(a = "e"): string {
+  const prefixes = GITHUB_ACTIONS_ACTION_PREFIXES.map(
+    (p) => `${a}.action LIKE '${lit(p).slice(1, -1).replace(/_/g, "\\_")}%' ESCAPE '\\'`,
+  ).join(" OR ");
+  const login = `lower(${a}.data #>> '{deployment,creator,login}')`;
+  const app = `COALESCE(
+      NULLIF(lower(${a}.data #>> '{deployment,performedViaGithubApp}'), ''),
+      NULLIF(lower(${a}.data #>> '{status,performedViaGithubApp}'), ''),
+      CASE WHEN right(${login}, 5) = '[bot]' THEN left(${login}, -5) END)`;
+  const mirrors = Object.entries(DEPLOYMENT_MIRROR_APPS)
+    .map(([slug, tool]) => `WHEN ${lit(slug)} THEN ${lit(tool)}`)
+    .join(" ");
+  return `(CASE
+    WHEN ${a}.source <> 'github' THEN ${a}.source
+    WHEN ${prefixes} THEN 'github_actions'
+    WHEN ${a}.action IN (${GITHUB_ACTIONS_DEPLOYMENT_ACTIONS.map(lit).join(", ")}) THEN 'github_actions'
+    WHEN ${a}.action LIKE 'deployment.%' THEN (CASE ${app} ${mirrors}
+      ELSE CASE WHEN jsonb_typeof(${a}.data -> 'run') = 'object' OR ${app} = ${lit(GITHUB_ACTIONS_APP)}
+        THEN 'github_actions' ELSE 'github' END END)
+    ELSE 'github' END)`;
+}
+
 /** Builds the WHERE fragments for a filter (alias `e`), appending bind values to `params`. */
 export function eventFilterSql(filter: EventFilter, params: unknown[]): string[] {
   const p = (v: unknown) => {
@@ -43,6 +79,7 @@ export function eventFilterSql(filter: EventFilter, params: unknown[]): string[]
   const f = filter;
 
   any("e.source", f.sources);
+  any(displayToolSql("e"), f.tools);
   if (f.actions) {
     const exact = f.actions.filter((a) => !actionPrefix(a));
     const parts = f.actions
@@ -122,6 +159,7 @@ export function eventFilterSql(filter: EventFilter, params: unknown[]): string[]
 export function eventAccessSql(
   rules: readonly EventAccessRule[] | undefined,
   params: unknown[],
+  alias = "e",
 ): string {
   if (rules === undefined) return "TRUE";
   if (rules.length === 0) return "FALSE";
@@ -137,14 +175,14 @@ export function eventAccessSql(
         const kind = rule.resource.slice(0, colon),
           value = rule.resource.slice(colon + 1);
         const fields: Record<string, string> = {
-          connection: "e.connection_id",
-          repository: "lower(e.target ->> 'repository')",
-          project: "e.target ->> 'project'",
-          application: "e.target ->> 'application'",
+          connection: `${alias}.connection_id`,
+          repository: `lower(${alias}.target ->> 'repository')`,
+          project: `${alias}.target ->> 'project'`,
+          application: `${alias}.target ->> 'application'`,
         };
         const field = fields[kind];
         if (!field || !value) return "FALSE";
-        return `(e.source = ${bind(rule.source)} AND ${field} = ${bind(kind === "repository" ? value.toLowerCase() : value)}${rule.connectionId ? ` AND e.connection_id = ${bind(rule.connectionId)}` : ""}${rule.targetId ? ` AND e.target ->> 'id' = ${bind(rule.targetId)}` : ""})`;
+        return `(${alias}.source = ${bind(rule.source)} AND ${field} = ${bind(kind === "repository" ? value.toLowerCase() : value)}${rule.connectionId ? ` AND ${alias}.connection_id = ${bind(rule.connectionId)}` : ""}${rule.targetId ? ` AND ${alias}.target ->> 'id' = ${bind(rule.targetId)}` : ""})`;
       })
       .join(" OR ") +
     ")"
@@ -234,12 +272,40 @@ export async function queryEvents(
   tenantId: string,
   options: QueryEventsOptions = {},
 ): Promise<QueryEventsPage> {
+  return (await queryEventPage(db, tenantId, options)).page;
+}
+
+/** Extensions of `queryEvents` for views built on it (the activity feed). */
+export interface EventPageExtensions {
+  /** Extra WHERE fragments (alias `e`), ANDed with the filter. */
+  extraWhere?: (params: unknown[]) => string[];
+  /** Replaces the access constraint (default `eventAccessSql(access)`). */
+  accessSql?: (params: unknown[]) => string;
+  /** Extra query shape bound into the cursor fingerprint. */
+  fingerprintExtra?: Record<string, string>;
+}
+
+export interface EventPageResult {
+  page: QueryEventsPage;
+  /** The cursor position the page started after (null on the first page). */
+  after: { occurredAt: string; seq: number } | null;
+  /** True when more rows follow this page. */
+  hasMore: boolean;
+}
+
+/** `queryEvents` with extensions; also reports where the page starts. */
+export async function queryEventPage(
+  db: Queryable,
+  tenantId: string,
+  options: QueryEventsOptions & EventPageExtensions = {},
+): Promise<EventPageResult> {
   const filter = options.filter ?? {};
   const order: EventOrder = options.order === "asc" ? "asc" : "desc";
   const limit = Math.min(Math.max(Math.trunc(options.limit ?? 100), 1), 1000);
   const fingerprint = filterFingerprint(filter, {
     order,
     access: JSON.stringify(options.access ?? null),
+    ...options.fingerprintExtra,
   });
   const cursor = options.cursor ? decodeCursor(options.cursor, fingerprint) : null;
   const snapshotSeq = cursor ? cursor.h : await getLatestSeq(db, tenantId);
@@ -248,7 +314,8 @@ export async function queryEvents(
   const where = [
     "e.tenant_id = $1",
     ...eventFilterSql(filter, params),
-    eventAccessSql(options.access, params),
+    ...(options.extraWhere?.(params) ?? []),
+    options.accessSql ? options.accessSql(params) : eventAccessSql(options.access, params),
   ];
   params.push(snapshotSeq);
   where.push(`e.seq <= $${params.length}`);
@@ -267,13 +334,18 @@ export async function queryEvents(
   );
   const events = rows.slice(0, limit).map(rowToEvent);
   const last = events.at(-1);
+  const hasMore = rows.length > limit;
   return {
-    events,
-    nextCursor:
-      rows.length > limit && last
-        ? encodeCursor({ o: last.occurredAt, s: last.seq, h: snapshotSeq, k: fingerprint })
-        : null,
-    snapshotSeq,
+    page: {
+      events,
+      nextCursor:
+        hasMore && last
+          ? encodeCursor({ o: last.occurredAt, s: last.seq, h: snapshotSeq, k: fingerprint })
+          : null,
+      snapshotSeq,
+    },
+    after: cursor ? { occurredAt: cursor.o, seq: cursor.s } : null,
+    hasMore,
   };
 }
 
