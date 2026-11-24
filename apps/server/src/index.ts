@@ -26,6 +26,7 @@ export {
   provenanceOf,
   type EventsApiOptions,
 } from "./api/events.ts";
+export { activityApiModule, createActivityApiModule, type ActivityItem } from "./api/activity.ts";
 export {
   correlationModule,
   correlationService,

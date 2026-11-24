@@ -51,7 +51,7 @@ export interface ServerContext {
    * Environment/service mapping (AFE-19), set when the mapping module is
    * registered. Resolves events to a service and environment at read time.
    */
-  mapping?: Pick<MappingService, "placements">;
+  mapping?: Pick<MappingService, "placements" | "load">;
   /**
    * Per-user source access cache for read views (ADR 0020), set by buildAfe.
    * Actions never use it (see auth/access-cache.ts).

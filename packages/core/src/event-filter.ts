@@ -9,10 +9,13 @@ import { ACTION_PATTERN } from "./actions.ts";
 import { canonicalJson } from "./canonical-json.ts";
 import { repositoryKey, type CanonicalEvent } from "./event.ts";
 import { sha256Hex } from "./digest.ts";
+import { displayToolOf } from "./display-tool.ts";
 
 /** A normalised filter. Every list is de-duplicated and sorted; absent = no constraint. */
 export interface EventFilter {
   sources?: string[];
+  /** Display tool (`displayToolOf`), e.g. `github_actions`. Lower-cased. */
+  tools?: string[];
   /** Exact actions, or prefixes written `"deployment.*"`. */
   actions?: string[];
   /** Matches id or login (case-insensitive) of the actor, its `onBehalfOf` or its `triggeredBy`. */
@@ -85,6 +88,7 @@ export const MAX_FILTER_VALUES = 50;
  */
 export const EVENT_FILTER_LIST_PARAMS: Readonly<Record<string, EventFilterListKey>> = {
   source: "sources",
+  tool: "tools",
   action: "actions",
   actor: "actors",
   actorId: "actorIds",
@@ -128,7 +132,7 @@ export const EVENT_FILTER_SCALAR_PARAMS = {
 } as const;
 
 const LIST_KEYS = [...new Set(Object.values(EVENT_FILTER_LIST_PARAMS))];
-const CASE_INSENSITIVE = new Set<EventFilterListKey>(["actorLogins", "environments"]);
+const CASE_INSENSITIVE = new Set<EventFilterListKey>(["actorLogins", "environments", "tools"]);
 const ACTION_PREFIX = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){0,2}\.\*$/;
 const HEX = /^[0-9a-f]+$/;
 
@@ -297,6 +301,7 @@ export function eventMatchesFilter(event: CanonicalEvent, filter: EventFilter): 
   const lc = (v: string | undefined) => (v === undefined ? undefined : v.toLowerCase());
 
   if (!inList(f.sources, event.source)) return false;
+  if (!inList(f.tools, displayToolOf(event))) return false;
   if (f.actions) {
     const ok = f.actions.some((a) => {
       const p = actionPrefix(a);
