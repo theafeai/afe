@@ -39,11 +39,11 @@ beforeEach(() => {
       const all = filterActivity(items, u.searchParams);
       // Two pages: the first six, then the rest.
       if (u.searchParams.get("cursor") === "p2")
-        return json(200, { items: all.slice(6), nextCursor: null, snapshotSeq: "9" });
+        return json(200, { items: all.slice(6), nextCursor: null, snapshotSeq: 9 });
       return json(200, {
         items: all.slice(0, 6),
         nextCursor: all.length > 6 ? "p2" : null,
-        snapshotSeq: "9",
+        snapshotSeq: 9,
       });
     }
     return json(404, { error: "not_found" });
@@ -67,7 +67,7 @@ describe("Activity (AFE-104)", () => {
     for (const t of ["GitHub", "GitHub Actions", "ArgoCD", "Vercel", "Terraform"])
       expect(within(legend).getByText(t)).toBeTruthy();
     expect(within(legend).getByText("drift")).toBeTruthy();
-    const run = await rowOf("ci / integration failed on #2298");
+    const run = await rowOf("ci / integration · acme/payments");
     // GitHub Actions is its own tool in its own blue (AFE-105).
     expect(run.className).toContain("t-ghactions");
     expect(run.getAttribute("data-tool")).toBe("ghactions");
@@ -90,10 +90,16 @@ describe("Activity (AFE-104)", () => {
     const drift = await rowOf("billing in prod-eu is out of sync with Git");
     expect(drift.className).toContain("act-drift");
     expect(within(drift).getByText(/2 resources differ from Git/)).toBeTruthy();
-    expect(within(drift).getByRole("link").getAttribute("href")).toBe("/drift/f-billing-1");
-    const gap = await rowOf("Afe can't observe Argo CD “argocd-eu.acme.dev”");
+    // The server links a drift item to Afe's own finding page.
+    expect(within(drift).getByRole("link").getAttribute("href")).toBe(
+      "/drift/3f6c1a52-0000-4000-8000-00000000b111",
+    );
+    const gap = await rowOf("argocd not fully observed: argocd-eu.acme.dev");
     expect(gap.className).toContain("act-gap");
     expect(within(gap).getByText("gap open")).toBeTruthy();
+    // The connection by its name, never its id.
+    expect(within(gap).getByText(/Events from “argocd-eu\.acme\.dev” since/)).toBeTruthy();
+    expect(gap.textContent).not.toContain("3f6c1a52-0000-4000-8000-00000000a0e0");
   });
 
   it("filters by kind preset, in the URL and the API", async () => {
@@ -105,8 +111,8 @@ describe("Activity (AFE-104)", () => {
     expect(
       within(kinds).getByRole("button", { name: "Deployments" }).getAttribute("aria-pressed"),
     ).toBe("true");
-    await screen.findByText("infra apply to staging failed");
-    expect(screen.queryByText("ci / integration failed on #2298")).toBeNull();
+    await screen.findByText("infra failed to apply to staging");
+    expect(screen.queryByText("ci / integration · acme/payments")).toBeNull();
   });
 
   it("toggles tools off from all, sending the API's tool names", async () => {
@@ -166,7 +172,7 @@ describe("Activity (AFE-104)", () => {
       if (u.pathname === "/api/activity")
         return fail
           ? json(500, { message: "Activity is unavailable" })
-          : json(200, { items: [], nextCursor: null, snapshotSeq: "1" });
+          : json(200, { items: [], nextCursor: null, snapshotSeq: 1 });
       return json(404, { error: "not_found" });
     });
     render(<App />);

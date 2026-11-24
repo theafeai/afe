@@ -73,7 +73,7 @@ source RBAC, token scopes) has no `reason` and is a real permission error.
 | `GET /api/events/:id/links`                           | Events related to one event, with typed evidence and confidence                                |
 | `/api/drift/...`                                      | Drift and untracked deploy findings, settings (see [below](#drift-findings))                   |
 | `/api/setup`                                          | Inferred setup and admin overrides (see [below](#setup-inferred-environments-and-overrides))   |
-| `GET /api/me`, `GET /api/me/changes`                  | Who am I to Afe; my changes and where each has got to (see [below](#my-changes))             |
+| `GET /api/me`, `GET /api/me/changes`                  | Who am I to Afe; my changes and where each has got to (see [below](#my-changes))               |
 
 Errors: `400 {"error":"bad_request","message":...}` for invalid parameters
 (including unknown parameters: a typo never silently widens a query),
@@ -329,10 +329,12 @@ The feed is always newest first: `order=asc` is rejected.
   subjects are not stored.
 - **`drift`**: `{ severity: "warn" | "bad", summary }` for drift items
   (`high` and `critical` findings are `bad`), otherwise `null`.
-- **`gap`**: `{ connection, since, until }` for observation gaps (`connection`
-  is the connection id, `until` is `null` while the gap is open), otherwise
+- **`gap`**: `{ connection, connectionName, since, until }` for observation
+  gaps (`connection` is the connection id, `connectionName` its display name or
+  `null` when unknown, `until` is `null` while the gap is open), otherwise
   `null`.
-- **`url`**: the tool's own `https` link for the item, when known.
+- **`url`**: the tool's own `https` link for the item, when known; for a drift
+  item, the path of Afe's finding page (`/drift/<finding id>`).
 
 **Access.** A managed user sees tool events through their own tool access
 (ADR 0020). Drift items are shown only when every evidence event of the finding
@@ -429,7 +431,10 @@ authored (`data.author.id`). Each such event is attributed to the pull request o
 commit it is about (pushes, runs and deployments they started, pull requests they
 opened or merged). A commit is folded into its pull request when the pull request
 names it (head or merge commit) or a run says it belongs to one. Without a linked
-GitHub identity the list is empty.
+GitHub account the list is empty (an identity whose account was unlinked does not
+count). Both endpoints use one definition of the rule (`isMyChange` in
+`@afe/core`, `myChangeIdsSql` in `@afe/db`) and one resolver of who the caller
+is, so My changes and "only mine" never disagree.
 
 ```json
 {

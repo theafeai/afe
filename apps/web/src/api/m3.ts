@@ -58,16 +58,22 @@ export interface WaitingOn {
   name: string;
 }
 
+/** Pull requests: `open`, `draft`, `merged` or `closed` (closed without merging). Commits: null. */
+export type ChangeState = "open" | "draft" | "merged" | "closed";
+
 export interface ChangeRef {
   kind: "pr" | "commit";
+  /** Null for commits. */
+  state: ChangeState | null;
   repository: string;
-  number?: number | null;
-  sha: string;
+  number: number | null;
+  /** Newest commit of the change (a PR's merge commit, else its head); null if none seen. */
+  sha: string | null;
   title: string | null;
-  author: { login: string; id: number } | null;
-  openedAt?: string | null;
-  mergedAt?: string | null;
-  url: string;
+  author: { login: string | null; id: number | null } | null;
+  openedAt: string | null;
+  mergedAt: string | null;
+  url: string | null;
 }
 
 export interface EnvironmentStop {
@@ -91,12 +97,23 @@ export interface Reach {
   environments: EnvironmentStop[];
 }
 
-/** An operation from the existing catalog, with whether this person may run it. */
+/** Catalog ids of the operations My changes offers (M3). */
+export type ChangeActionId = "github.rerun_failed" | "github.review_deployment" | (string & {});
+
+/** What an action applies to, for the existing prepare/confirm endpoints (M3 emits `run`). */
+export interface ChangeActionTarget {
+  kind: "run" | "deployment" | "application";
+  eventId: string;
+  connectionId: string | null;
+}
+
+/** An operation from the catalog, with whether this person may run it (a prediction). */
 export interface ChangeAction {
-  id: string;
+  id: ChangeActionId;
   label: string;
   allowed: boolean;
   reason?: string | null;
+  target: ChangeActionTarget;
 }
 
 export interface MyChange {
@@ -124,7 +141,8 @@ export interface ActivityItem {
   id: string;
   activityId: string;
   kind: ActivityKind;
-  tool: DisplayTool;
+  /** A known display tool, or a custom connector's source. */
+  tool: DisplayTool | (string & {});
   action: string;
   title: string;
   outcome: string;
@@ -132,11 +150,26 @@ export interface ActivityItem {
   firstAt: string;
   transitions: number;
   earlierUpdates: number;
-  actor: { id: string; name: string; kind: string } | null;
-  placement: { service: string; environment: string; productionLike: boolean } | null;
-  changes: { repository: string; sha: string; number?: number | null; title?: string | null }[];
+  actor: { id: string | null; name: string | null; kind: string } | null;
+  placement: {
+    service: string | null;
+    environment: string | null;
+    productionLike: boolean;
+  } | null;
+  changes: {
+    repository: string | null;
+    sha: string;
+    number: number | null;
+    title: string | null;
+  }[];
   drift: { severity: "warn" | "bad"; summary: string } | null;
-  gap: { connection: string; since: string; until: string | null } | null;
+  /** `connection` is the connection id; `connectionName` its display name when known. */
+  gap: {
+    connection: string;
+    connectionName: string | null;
+    since: string;
+    until: string | null;
+  } | null;
   url: string | null;
 }
 

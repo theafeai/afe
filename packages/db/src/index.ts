@@ -100,6 +100,7 @@ export {
   activityKindSql,
   MAX_RELATED_EVENTS,
   mergedPullRequestsForCommits,
+  myChangeIdsSql,
   myChangeSql,
   queryActivity,
   relatedActivityEvents,

@@ -158,15 +158,42 @@ export function activityIdOf(e: ActivityKeyInput): string {
 }
 
 /**
- * "My change" (shared rule with `/api/me/changes`): a GitHub event whose
- * actor or triggering user is the person's numeric GitHub id, or a pull request
- * they authored. Matching uses the numeric id only; logins can be renamed.
+ * Pull request actions whose events carry the author (`data.author`). These are
+ * every pull request action the GitHub connector records; the partial index of
+ * migration 0043 (`events_tenant_pr_author_idx`) uses the same list.
+ */
+export const MY_CHANGE_PULL_REQUEST_ACTIONS = [
+  "pull_request.opened",
+  "pull_request.reopened",
+  "pull_request.synchronized",
+  "pull_request.closed",
+  "pull_request.merged",
+] as const;
+
+/** A numeric GitHub user id, as stored in `user_external_identities.subject`. */
+export function isGitHubUserId(id: string | null | undefined): id is string {
+  return typeof id === "string" && /^[1-9][0-9]{0,19}$/.test(id);
+}
+
+/**
+ * "My change": the one rule behind the Activity feed's "only mine"
+ * (`me=true`) and `/api/me/changes`. A GitHub event is the person's when its
+ * actor or triggering user (`actor.triggeredBy`) is their numeric GitHub id, or
+ * it is an event of a pull request they authored (`data.author.id`). Matching
+ * uses the numeric id only; logins can be renamed. Anything that is not a
+ * numeric id selects nothing.
+ *
+ * `@afe/db` `myChangeIdsSql` is the SQL form, one UNION branch per index; tests check both against each other and both endpoints against
+ * each other.
  */
 export function isMyChange(
   e: Pick<CanonicalEvent, "source" | "action" | "actor" | "data">,
-  githubId: string,
+  githubId: string | null,
 ): boolean {
-  if (e.source !== "github") return false;
+  if (!isGitHubUserId(githubId) || e.source !== "github") return false;
   if (e.actor.id === githubId || e.actor.triggeredBy?.id === githubId) return true;
-  return e.action.startsWith("pull_request.") && obj(e.data.author)?.id === githubId;
+  return (
+    (MY_CHANGE_PULL_REQUEST_ACTIONS as readonly string[]).includes(e.action) &&
+    obj(e.data.author)?.id === githubId
+  );
 }

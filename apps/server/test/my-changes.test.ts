@@ -11,7 +11,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type pg from "pg";
 import type { CanonicalEventInputLike, EventAccessRule } from "@afe/core";
 import { EnvKeyProvider } from "@afe/core/security";
-import { createLocalUser, ensureGitHubAdminIdentity, ingestEvent, storeCredential } from "@afe/db";
+import {
+  createLocalUser,
+  ensureGitHubAdminIdentity,
+  ingestEvent,
+  listEventsByIds,
+  storeCredential,
+} from "@afe/db";
 import { createTestPool, seedLegacyToolPolicy } from "@afe/db/testing";
 import * as toolAccess from "../src/auth/tool-accounts.ts";
 import { buildAfe, loadConfig, type AfeApp } from "../src/index.ts";
@@ -20,6 +26,7 @@ import { createCorrelationModule } from "../src/correlation/index.ts";
 import { createContainmentModule } from "../src/containment/index.ts";
 import { createMeModule } from "../src/me/index.ts";
 import { eventsApiModule } from "../src/api/events.ts";
+import { activityApiModule } from "../src/api/activity.ts";
 
 const ADMIN = "m".repeat(40);
 const ME = "501";
@@ -333,6 +340,7 @@ beforeEach(async () => {
       createCorrelationModule({ minRecomputeMs: 0 }),
       createMeModule(),
       eventsApiModule,
+      activityApiModule,
     ],
   });
   // The organisation's own environments, in its own order (none called dev/staging/prod).
@@ -536,6 +544,22 @@ describe("GET /api/me/changes", () => {
       }),
     );
     expect(Object.keys(k.actions[0]!.target).sort()).toEqual(["connectionId", "eventId", "kind"]);
+    // Exactly the fields the web client reads (apps/web/src/api/m3.ts ChangeRef).
+    expect(Object.keys(pr1.change).sort()).toEqual(
+      [
+        "kind",
+        "state",
+        "repository",
+        "number",
+        "sha",
+        "title",
+        "author",
+        "openedAt",
+        "mergedAt",
+        "url",
+      ].sort(),
+    );
+    expect(typeof res.json().snapshotSeq).toBe("number");
 
     // Only reviewed: left out unless reviewed=true (the rule itself matches it, as in Activity).
     expect(bySha(items, R)).toBeUndefined();
@@ -614,6 +638,60 @@ describe("GET /api/me/changes", () => {
         .statusCode,
     ).toBe(400);
     expect((await get("/api/me/changes?bogus=1", alice.token)).statusCode).toBe(400);
+  });
+});
+
+describe("one rule for My changes and Activity's only mine", () => {
+  /** Every item of `/api/activity?me=true`, all pages, as the stored events. */
+  async function feedEvents(token: string) {
+    const ids: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const res = await get(
+        `/api/activity?me=true&limit=200${cursor ? `&cursor=${cursor}` : ""}`,
+        token,
+      );
+      expect(res.statusCode, res.body).toBe(200);
+      ids.push(...(res.json().items as { id: string }[]).map((i) => i.id));
+      cursor = res.json().nextCursor;
+    } while (cursor);
+    return listEventsByIds(pool, "default", ids);
+  }
+
+  it("every change on My changes has its events in Only mine, and only mine are there", async () => {
+    const changes = (
+      await get("/api/me/changes?state=all&reviewed=true&limit=100", alice.token)
+    ).json().items as Item[];
+    expect(changes.length).toBeGreaterThan(3);
+    const events = await feedEvents(alice.token);
+    // Only mine: actor, triggering user or PR author is the linked numeric id.
+    for (const e of events) {
+      const author = (e.data.author as { id?: string } | undefined)?.id;
+      expect(
+        e.source === "github" &&
+          (e.actor.id === ME ||
+            e.actor.triggeredBy?.id === ME ||
+            (e.action.startsWith("pull_request.") && author === ME)),
+        e.action,
+      ).toBe(true);
+    }
+    // And each change of mine is backed by at least one of those events.
+    for (const c of changes) {
+      const key = `github.com/${c.change.repository}#${c.change.number}`;
+      const backed = events.some(
+        (e) =>
+          (c.change.kind === "pr" && e.correlation.pullRequests?.includes(key)) ||
+          e.correlation.commitShas?.includes(c.change.sha),
+      );
+      expect(backed, `${c.change.kind} ${c.change.number ?? c.change.sha}`).toBe(true);
+    }
+  });
+
+  it("an unlinked GitHub account is nobody's on both: an identity alone is not enough", async () => {
+    await pool.query("DELETE FROM user_tool_accounts WHERE user_id=$1", [alice.user.id]);
+    expect((await get("/api/me/changes?state=all", alice.token)).json().items).toEqual([]);
+    expect((await get("/api/activity?me=true", alice.token)).json().items).toEqual([]);
+    expect((await get("/api/me", alice.token)).json().github.linked).toBe(false);
   });
 });
 

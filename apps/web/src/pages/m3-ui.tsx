@@ -74,15 +74,23 @@ function actionIcon(id: string) {
 
 /**
  * An operation from the catalog (`actions[]`), shown with whether the person may take
- * it, before any click. M3 shows these; the confirmation flow needs to know which run,
- * deployment or application an action targets, which the contract does not carry yet,
- * so an allowed action says it is coming in M4. A disallowed one says why, with a lock.
+ * it, before any click. M3 shows these and carries each one's target (the run, and the
+ * connection that observed it) for the prepare/confirm flow M4 wires; until then an
+ * allowed action says it is coming in M4. A disallowed one says why, with a lock.
  */
 export function ActionControl({ action }: { action: ChangeAction }) {
   const id = useId();
   const reason = action.allowed ? "Coming in M4" : (action.reason ?? "Not allowed for you");
   return (
-    <span className="action-off">
+    <span
+      className="action-off"
+      data-action={action.id}
+      data-target-kind={action.target.kind}
+      data-target-event={action.target.eventId}
+      {...(action.target.connectionId
+        ? { "data-target-connection": action.target.connectionId }
+        : {})}
+    >
       <button
         type="button"
         className="btn btn-sm"

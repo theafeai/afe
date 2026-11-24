@@ -47,7 +47,8 @@ import "./MyChanges.css";
 
 // --- Grouping -----------------------------------------------------------------------
 
-export type ChangeGroup = "you" | "flight" | "shipped";
+/** `closed`: a pull request closed without merging; it is settled and goes nowhere. */
+export type ChangeGroup = "you" | "flight" | "shipped" | "closed";
 export type ChangeFilter = "all" | "open" | ChangeGroup;
 
 export const CHANGE_FILTERS: { id: ChangeFilter; label: string }[] = [
@@ -58,7 +59,10 @@ export const CHANGE_FILTERS: { id: ChangeFilter; label: string }[] = [
   { id: "shipped", label: "Shipped" },
 ];
 
-const isOpenPr = (c: ChangeRef) => c.kind === "pr" && !c.mergedAt;
+/** Open or draft: not merged and not closed. */
+const isOpenPr = (c: ChangeRef) =>
+  c.kind === "pr" && (c.state ? c.state === "open" || c.state === "draft" : !c.mergedAt);
+const isClosedPr = (c: ChangeRef) => c.kind === "pr" && c.state === "closed";
 
 function waitsOnMe(on: WaitingOn | null | undefined, login: string | null): boolean {
   return Boolean(
@@ -73,6 +77,7 @@ function waitsOnMe(on: WaitingOn | null | undefined, login: string | null): bool
  */
 export function changeGroup(item: MyChange, login: string | null): ChangeGroup {
   const { latest, checks, environments } = item.reach;
+  if (isClosedPr(item.change)) return "closed";
   if (
     latest.state === "failed" ||
     checks.state === "failed" ||
@@ -97,7 +102,7 @@ function matches(item: MyChange, filter: ChangeFilter, login: string | null): bo
   return changeGroup(item, login) === filter;
 }
 
-const GROUP_ORDER: Record<ChangeGroup, number> = { you: 0, flight: 1, shipped: 2 };
+const GROUP_ORDER: Record<ChangeGroup, number> = { you: 0, flight: 1, shipped: 2, closed: 3 };
 
 // --- Words ---------------------------------------------------------------------------
 
@@ -123,7 +128,17 @@ export function headline(
 ): { tone: StatusTone | "info"; text: string } {
   const { latest, checks, environments } = item.reach;
   const since = (iso: string | null | undefined) => (iso ? ` since ${shortTime(iso, now)}` : "");
+  if (isClosedPr(item.change))
+    return { tone: "info", text: "Closed without merging in GitHub. Nothing to follow." };
   if (isOpenPr(item.change)) {
+    if (item.change.state === "draft")
+      return {
+        tone: checks.state === "failed" ? "bad" : checks.state === "running" ? "live" : "info",
+        text:
+          checks.state === "failed"
+            ? "Draft, checks failing. Fix it in GitHub; Afe follows it from merge."
+            : "Draft in GitHub. Afe follows it from merge.",
+      };
     if (checks.state === "failed")
       return {
         tone: "bad",
@@ -311,7 +326,10 @@ export function ChangeTrack({
   now?: Date;
 }) {
   const list = stops(item, login, now);
-  const name = item.change.kind === "pr" ? `#${item.change.number}` : item.change.sha.slice(0, 7);
+  const name =
+    item.change.kind === "pr"
+      ? `#${item.change.number}`
+      : (item.change.sha?.slice(0, 7) ?? "this commit");
   return (
     <ol className="mine-track" aria-label={`Where ${name} has reached, in your order`}>
       {list.map((s, i) => {
@@ -348,7 +366,10 @@ export function ChangeTrack({
 
 function kindWord(c: ChangeRef): { icon: ReactNode; text: string } {
   if (c.kind === "commit") return { icon: icons.commit, text: "Commit" };
-  if (c.mergedAt) return { icon: icons.merged, text: "PR · merged" };
+  if (c.state === "merged" || (!c.state && c.mergedAt))
+    return { icon: icons.merged, text: "PR · merged" };
+  if (c.state === "closed") return { icon: icons.pullRequest, text: "PR · closed" };
+  if (c.state === "draft") return { icon: icons.pullRequest, text: "PR · draft" };
   return { icon: icons.pullRequest, text: "PR · open" };
 }
 
@@ -374,9 +395,11 @@ export function ChangeRow({
   const kind = kindWord(c);
   const head = headline(item, login, now);
   const when = c.mergedAt ?? c.openedAt ?? null;
-  const journey = !isOpenPr(c) ? journeyHref(repoKey(c.repository), c.sha) : null;
+  const journey =
+    !isOpenPr(c) && !isClosedPr(c) && c.sha ? journeyHref(repoKey(c.repository), c.sha) : null;
   const title =
-    c.title ?? (c.kind === "pr" ? `Pull request #${c.number}` : `Commit ${c.sha.slice(0, 7)}`);
+    c.title ??
+    (c.kind === "pr" ? `Pull request #${c.number}` : `Commit ${c.sha?.slice(0, 7) ?? ""}`.trim());
   return (
     <li>
       <article className={`mine-chg${attention ? " attn" : ""}`} aria-labelledby={id}>
@@ -395,12 +418,18 @@ export function ChangeRow({
             )}
           </div>
           <h3 className="mine-chg-title" id={id}>
-            {journey ? <Link to={journey}>{title}</Link> : <a href={c.url}>{title}</a>}
+            {journey ? (
+              <Link to={journey}>{title}</Link>
+            ) : c.url ? (
+              <a href={c.url}>{title}</a>
+            ) : (
+              title
+            )}
           </h3>
           <div className="mine-chg-meta">
             <code>{c.repository}</code>
-            <code title={c.sha}>{c.sha.slice(0, 7)}</code>
-            {c.author && login && c.author.login.toLowerCase() !== login.toLowerCase() && (
+            {c.sha && <code title={c.sha}>{c.sha.slice(0, 7)}</code>}
+            {c.author?.login && login && c.author.login.toLowerCase() !== login.toLowerCase() && (
               <span>by @{c.author.login}</span>
             )}
           </div>
@@ -420,7 +449,7 @@ export function ChangeRow({
         </div>
         <div className="mine-acts">
           {item.actions.map((a) => (
-            <ActionControl key={a.id} action={a} />
+            <ActionControl key={`${a.id}:${a.target.eventId}`} action={a} />
           ))}
           {journey && (
             <Link className="btn btn-sm" to={journey}>
@@ -428,11 +457,13 @@ export function ChangeRow({
               Journey
             </Link>
           )}
-          <a className="btn btn-sm" href={c.url} target="_blank" rel="noreferrer">
-            {icons.external}
-            Open in GitHub
-            <span className="sr-only"> (opens in a new tab)</span>
-          </a>
+          {c.url && (
+            <a className="btn btn-sm" href={c.url} target="_blank" rel="noreferrer">
+              {icons.external}
+              Open in GitHub
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          )}
         </div>
       </article>
     </li>
@@ -521,7 +552,14 @@ export function MyChanges() {
   const legend = legendConnections(connections.data?.connections);
   const sources = legendSources(legend);
   const counts = useMemo(() => {
-    const n: Record<ChangeFilter, number> = { all: 0, open: 0, you: 0, flight: 0, shipped: 0 };
+    const n: Record<ChangeFilter, number> = {
+      all: 0,
+      open: 0,
+      you: 0,
+      flight: 0,
+      shipped: 0,
+      closed: 0,
+    };
     for (const item of page.items) {
       n.all++;
       if (isOpenPr(item.change)) n.open++;

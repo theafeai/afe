@@ -10,6 +10,8 @@ import {
   activityIdOf,
   activitySubjectOf,
   canonicalJson,
+  isGitHubUserId,
+  MY_CHANGE_PULL_REQUEST_ACTIONS,
   type ActivityKind,
   type CanonicalEvent,
   type EventAccessRule,
@@ -45,14 +47,42 @@ export function activityKindSql(kinds: readonly ActivityKind[], params: unknown[
   return parts.length ? `(${parts.map((p) => `(${p})`).join(" OR ")})` : "TRUE";
 }
 
-/** SQL form of `isMyChange` (alias `e`); null id selects nothing. */
-export function myChangeSql(githubId: string | null, params: unknown[]): string {
-  if (githubId === null) return "FALSE";
+/**
+ * SQL form of `isMyChange` (`@afe/core`): the ids of the person's events, as a
+ * UNION with one branch per index so each branch uses its own: the actor id
+ * (`events_tenant_actor_id_idx`, 0002), the pull request author and the
+ * triggering user (the partial indexes of 0043, whose predicates are written
+ * out so the planner matches them). Every branch requires `source = 'github'`.
+ * Tenant in `$1`; `where` adds conditions on alias `m` to every branch (snapshot,
+ * retention, repository, access). The id must be a numeric GitHub id
+ * (`isGitHubUserId`) and is passed as a parameter.
+ *
+ * This is the one definition of "my change" in SQL: the Activity feed's
+ * `me=true` (`myChangeSql`) and `/api/me/changes` (`listMyChangeEvents`) both
+ * use it, so "only mine" and My changes never disagree.
+ */
+export function myChangeIdsSql(
+  githubId: string,
+  params: unknown[],
+  where: (alias: string) => string[] = () => [],
+): string {
+  if (!isGitHubUserId(githubId)) throw new Error("not a GitHub user id");
   params.push(githubId);
   const id = `$${params.length}`;
-  return `(e.source = 'github' AND (e.actor ->> 'id' = ${id}
-    OR e.actor #>> '{triggeredBy,id}' = ${id}
-    OR (e.action LIKE 'pull\\_request.%' ESCAPE '\\' AND e.data #>> '{author,id}' = ${id})))`;
+  const prActions = MY_CHANGE_PULL_REQUEST_ACTIONS.map((x) => `'${x}'`).join(", ");
+  const arms = [
+    `m.actor ->> 'id' = ${id}`,
+    `m.action IN (${prActions}) AND m.data -> 'author' ->> 'id' = ${id}`,
+    `m.actor ? 'triggeredBy' AND m.actor -> 'triggeredBy' ->> 'id' = ${id}`,
+  ];
+  const common = ["m.tenant_id = $1", "m.source = 'github'", ...where("m")].join(" AND ");
+  return arms.map((arm) => `SELECT m.id FROM events m WHERE ${common} AND ${arm}`).join(" UNION ");
+}
+
+/** "My change" as a predicate on alias `e`; null or a non-numeric id selects nothing. */
+export function myChangeSql(githubId: string | null, params: unknown[]): string {
+  if (!isGitHubUserId(githubId)) return "FALSE";
+  return `e.id IN (${myChangeIdsSql(githubId, params)})`;
 }
 
 /**

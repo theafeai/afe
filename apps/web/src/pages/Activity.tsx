@@ -43,7 +43,7 @@ export const KIND_PRESETS: { id: ActivityKind | "all"; label: string }[] = [
   { id: "changes", label: "Pushes and PRs" },
   { id: "drift", label: "Drift" },
   { id: "gaps", label: "Gaps" },
-  { id: "actions", label: "Afe actions" },
+  { id: "actions", label: "Other" },
 ];
 
 const KIND_WORD: Record<ActivityKind, string> = {
@@ -53,7 +53,7 @@ const KIND_WORD: Record<ActivityKind, string> = {
   changes: "Code",
   drift: "Drift",
   gaps: "Gap",
-  actions: "Afe action",
+  actions: "Other",
 };
 
 const OUTCOME_CHOICES = ["succeeded", "failed", "in_progress", "pending", "cancelled"];
@@ -86,17 +86,22 @@ function Carried({ changes }: { changes: ActivityItem["changes"] }) {
         {changes.length > 1 ? `carried ${changes.length} changes:` : "carried"}
       </span>{" "}
       {changes.map((c, i) => (
-        <span key={`${c.repository}@${c.sha}`} title={c.title ?? undefined}>
+        <span key={`${c.repository ?? ""}@${c.sha}`} title={c.title ?? c.sha}>
           {i > 0 && ", "}
           <code>
             {c.number
-              ? `${c.repository.split("/").pop()}#${c.number}`
-              : `${c.repository.split("/").pop()}@${c.sha.slice(0, 7)}`}
+              ? `${c.repository?.split("/").pop() ?? ""}#${c.number}`
+              : `${c.repository ? `${c.repository.split("/").pop()}@` : ""}${c.sha.slice(0, 7)}`}
           </code>
         </span>
       ))}
     </span>
   );
+}
+
+/** The connection of a gap by its name; the API's `connection` is an id, never shown. */
+function gapConnection(gap: NonNullable<ActivityItem["gap"]>): string {
+  return gap.connectionName ? `“${gap.connectionName}”` : "this connection";
 }
 
 export function ActivityRow({ item }: { item: ActivityItem }) {
@@ -125,14 +130,16 @@ export function ActivityRow({ item }: { item: ActivityItem }) {
         <span className="act-title">
           <span className="act-kind">{KIND_WORD[item.kind] ?? humanize(item.kind)}</span>
           <strong>{item.title}</strong>
-          {item.placement && (
+          {item.placement && (item.placement.service || item.placement.environment) && (
             <span className="act-where">
-              <span className="act-svc">{item.placement.service}</span>
-              {icons.arrowRight}
-              <EnvironmentChip
-                name={item.placement.environment}
-                productionLike={item.placement.productionLike}
-              />
+              {item.placement.service && <span className="act-svc">{item.placement.service}</span>}
+              {item.placement.service && item.placement.environment && icons.arrowRight}
+              {item.placement.environment && (
+                <EnvironmentChip
+                  name={item.placement.environment}
+                  productionLike={item.placement.productionLike}
+                />
+              )}
             </span>
           )}
           {item.drift ? (
@@ -147,7 +154,7 @@ export function ActivityRow({ item }: { item: ActivityItem }) {
           {updates}
         </span>
         <span className="act-meta">
-          {item.actor && (
+          {item.actor?.name && (
             <span>
               <span className="muted">by</span> {item.actor.name}
             </span>
@@ -159,8 +166,8 @@ export function ActivityRow({ item }: { item: ActivityItem }) {
         {item.gap && (
           <span className="act-note">
             {item.gap.until
-              ? `Afe could not observe “${item.gap.connection}” from ${formatDateTime(item.gap.since)} to ${formatDateTime(item.gap.until)}; a backfill re-reads that period.`
-              : `Events from “${item.gap.connection}” since ${formatDateTime(item.gap.since)} (${formatRelative(item.gap.since)}) may be missing.`}
+              ? `Afe could not observe ${gapConnection(item.gap)} from ${formatDateTime(item.gap.since)} to ${formatDateTime(item.gap.until)}; a backfill re-reads that period.`
+              : `Events from ${gapConnection(item.gap)} since ${formatDateTime(item.gap.since)} (${formatRelative(item.gap.since)}) may be missing.`}
           </span>
         )}
       </span>
@@ -390,7 +397,11 @@ export function Activity() {
       .sort((a, b) => (a.order ?? 1e9) - (b.order ?? 1e9))
       .map((e) => e.name);
     if (named.length > 0) return named;
-    return [...new Set(page.items.flatMap((i) => (i.placement ? [i.placement.environment] : [])))];
+    return [
+      ...new Set(
+        page.items.flatMap((i) => (i.placement?.environment ? [i.placement.environment] : [])),
+      ),
+    ];
   }, [envState.data, page.items]);
   const filtered = FILTER_KEYS.some((k) => params.has(k));
 

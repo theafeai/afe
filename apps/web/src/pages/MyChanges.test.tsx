@@ -38,7 +38,7 @@ beforeEach(() => {
     if (u.pathname === "/api/connections") return json(200, { connections: m3Connections(NOW) });
     if (u.pathname === "/api/me/changes") {
       if (failChanges) return json(503, { message: "GitHub did not answer" });
-      return json(200, { items: changes, nextCursor: null, snapshotSeq: "12" });
+      return json(200, { items: changes, nextCursor: null, snapshotSeq: 12 });
     }
     return json(404, { error: "not_found" });
   });
@@ -97,12 +97,18 @@ describe("My changes (AFE-103)", () => {
   it("shows actions with whether you may take them, before the click", async () => {
     render(<App />);
     const blocked = await row("Retry card authorisation once on 502");
-    const approve = within(blocked).getByRole("button", { name: "Approve" });
+    const approve = within(blocked).getByRole("button", { name: "Review pending deployments" });
     expect(approve.getAttribute("aria-disabled")).toBe("true");
     expect(approve.getAttribute("aria-describedby")).toBeTruthy();
     expect(document.getElementById(approve.getAttribute("aria-describedby")!)!.textContent).toBe(
-      "GitHub doesn't list you as a reviewer for prod-us",
+      "GitHub doesn't list you as a reviewer for prod-us.",
     );
+    // The target is carried through for the confirm flow (M4).
+    const control = approve.closest(".action-off")!;
+    expect(control.getAttribute("data-action")).toBe("github.review_deployment");
+    expect(control.getAttribute("data-target-kind")).toBe("run");
+    expect(control.getAttribute("data-target-event")).toBe("evt_097");
+    expect(control.getAttribute("data-target-connection")).toBe("c-gh");
     const allowed = within(await row("Idempotency key on refunds")).getByRole("button", {
       name: "Re-run failed jobs",
     });
@@ -118,6 +124,23 @@ describe("My changes (AFE-103)", () => {
     expect(within(blocked).getByRole("link", { name: "Journey" }).getAttribute("href")).toMatch(
       /^\/journeys\?repository=github\.com%2Facme%2Fpayments&commit=7f3c9a1/,
     );
+  });
+
+  it("shows a draft as a draft and a closed pull request as settled, with no journey", async () => {
+    render(<App />);
+    const draft = await row("Search: tune bm25 field weights");
+    expect(within(draft).getByText("PR · draft")).toBeTruthy();
+    expect(within(draft).getByText("Draft in GitHub. Afe follows it from merge.")).toBeTruthy();
+    expect(within(draft).queryByRole("link", { name: "Journey" })).toBeNull();
+    const closed = await row("Search: try a second analyser for names");
+    expect(within(closed).getByText("PR · closed")).toBeTruthy();
+    expect(
+      within(closed).getByText("Closed without merging in GitHub. Nothing to follow."),
+    ).toBeTruthy();
+    expect(within(closed).queryByRole("link", { name: "Journey" })).toBeNull();
+    // Closed is settled: never "Needs you" or "Open", and listed last.
+    const list = within(screen.getByRole("list", { name: "Your changes" })).getAllByRole("article");
+    expect(list.at(-1)!.textContent).toContain("Search: try a second analyser for names");
   });
 
   it("puts what needs you first, with the screen's one attention glow", async () => {

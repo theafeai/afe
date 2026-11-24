@@ -12,9 +12,8 @@
  *
  * Pure: every input is resolved by the caller (`changes.ts`).
  */
-import type { CanonicalEvent } from "@afe/core";
+import { displayToolOf, type CanonicalEvent, type DisplayTool } from "@afe/core";
 import type { CorrelationEvent, CorrelationGraph, Journey } from "@afe/core/correlation";
-import { displayTool, type DisplayTool } from "./tool.ts";
 
 export type LatestState =
   "building" | "built" | "deploying" | "deployed" | "waiting" | "failed" | "not_started";
@@ -166,7 +165,7 @@ export function reachOf(input: ReachInput): { reach: Reach; facts: ReachFacts } 
       if (!id) continue;
       const e = graph.events.get(env.placementEventId);
       const detail = input.details.get(env.placementEventId);
-      const tool = displayTool(detail ?? e ?? { source: "github", action: "deployment.created" });
+      const tool = displayToolOf(detail ?? e ?? { source: "github", action: "deployment.created" });
       const prev = reached.get(id);
       if (!prev) reached.set(id, { at: env.at, current: env.current, tool });
       else {
@@ -220,7 +219,7 @@ export function reachOf(input: ReachInput): { reach: Reach; facts: ReachFacts } 
     if (!isDeploy) continue;
     const env = input.environmentOf(e.id);
     if (!env) continue;
-    const tool = displayTool(input.details.get(e.id) ?? e);
+    const tool = displayToolOf(input.details.get(e.id) ?? e);
     // A protection rule is answered by the deployment moving on.
     for (const w of waits.values())
       if (

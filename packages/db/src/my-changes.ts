@@ -8,23 +8,13 @@
  * unrestricted principal, `[]` denies everything.
  */
 import type { CanonicalEvent, EventAccessRule } from "@afe/core";
-import { canonicalJson } from "@afe/core";
+import { canonicalJson, isGitHubUserId, MY_CHANGE_PULL_REQUEST_ACTIONS } from "@afe/core";
+import { myChangeIdsSql } from "./activity-query.ts";
 import { eventAccessSql } from "./event-query.ts";
 import { EVENT_COLUMNS, rowToEvent, type EventRow, type Queryable } from "./event-store.ts";
 
-export const MY_PULL_REQUEST_ACTIONS = [
-  "pull_request.opened",
-  "pull_request.reopened",
-  "pull_request.synchronized",
-  "pull_request.closed",
-  "pull_request.merged",
-] as const;
-
-/** SQL list of fixed action names (constants of this module only). */
-function inList(actions: readonly string[]): string {
-  for (const a of actions) if (!/^[a-z_]+\.[a-z_]+$/.test(a)) throw new Error("invalid action");
-  return actions.map((a) => `'${a}'`).join(", ");
-}
+/** Every pull request action the GitHub connector records (`@afe/core`). */
+export const MY_PULL_REQUEST_ACTIONS = MY_CHANGE_PULL_REQUEST_ACTIONS;
 
 export interface MyChangeEventsOptions {
   /** Numeric GitHub user id (`user_external_identities.subject`). */
@@ -41,50 +31,32 @@ export interface MyChangeEventsOptions {
 }
 
 /**
- * Newest-first GitHub events that are the person's: the same rule as the
- * Activity feed's "only mine" (AFE-104, `isMyChange` / `myChangeSql`), so the
- * two never disagree. An event is the person's when its actor or triggering
- * user (`actor.triggeredBy`) is their numeric GitHub id, or it is a pull
- * request event of a pull request they authored (`data.author.id`).
- * To deduplicate with the Activity query at merge (one shared rule).
+ * Newest-first events that are the person's: exactly the Activity feed's
+ * "only mine" (`isMyChange` in `@afe/core`, `myChangeIdsSql` here), so the two
+ * never disagree; each arm of the rule uses its own index.
  */
 export async function listMyChangeEvents(
   db: Queryable,
   tenantId: string,
   options: MyChangeEventsOptions,
 ): Promise<CanonicalEvent[]> {
-  if (!/^[1-9][0-9]{0,19}$/.test(options.subject)) return [];
+  if (!isGitHubUserId(options.subject)) return [];
   const limit = Math.min(Math.max(Math.trunc(options.limit ?? 2000), 1), 5000);
-  const params: unknown[] = [tenantId, options.subject, options.throughSeq];
+  const params: unknown[] = [tenantId, options.throughSeq];
   const p = (v: unknown) => {
     params.push(v);
     return `$${params.length}`;
   };
-  const common = [
-    "e.tenant_id = $1",
-    "e.source = 'github'",
-    "e.seq <= $3",
-    eventAccessSql(options.access, params),
-  ];
-  if (options.occurredFrom)
-    common.push(`e.occurred_at >= ${p(options.occurredFrom.toISOString())}::timestamptz`);
-  if (options.repository)
-    common.push(`lower(e.target ->> 'repository') = ${p(options.repository.toLowerCase())}`);
-  const where = common.join(" AND ");
-  // One branch per index: actor id (0002), PR author and triggering actor
-  // (partial indexes of 0043, whose predicates are inlined so the planner can
-  // match them). Every pull request action the GitHub connector records is listed.
+  const occurredFrom = options.occurredFrom ? p(options.occurredFrom.toISOString()) : null;
+  const repository = options.repository ? p(options.repository.toLowerCase()) : null;
+  const mine = myChangeIdsSql(options.subject, params, (m) => [
+    `${m}.seq <= $2`,
+    eventAccessSql(options.access, params, m),
+    ...(occurredFrom ? [`${m}.occurred_at >= ${occurredFrom}::timestamptz`] : []),
+    ...(repository ? [`lower(${m}.target ->> 'repository') = ${repository}`] : []),
+  ]);
   const { rows } = await db.query<EventRow>(
-    `WITH mine AS (
-       SELECT e.id FROM events e WHERE ${where} AND e.actor ->> 'id' = $2
-       UNION
-       SELECT e.id FROM events e
-        WHERE ${where} AND e.action IN (${inList(MY_PULL_REQUEST_ACTIONS)})
-          AND e.data -> 'author' ->> 'id' = $2
-       UNION
-       SELECT e.id FROM events e
-        WHERE ${where} AND e.actor ? 'triggeredBy' AND e.actor -> 'triggeredBy' ->> 'id' = $2
-     )
+    `WITH mine AS (${mine})
      SELECT ${EVENT_COLUMNS} FROM events e JOIN mine m ON m.id = e.id
       WHERE e.tenant_id = $1
       ORDER BY e.occurred_at DESC, e.seq DESC

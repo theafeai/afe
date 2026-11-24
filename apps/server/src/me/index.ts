@@ -8,7 +8,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { hasRole } from "@afe/core";
 import { hasPermission, type GitHubConnectionConfig } from "@afe/connector-github";
-import { getExternalIdentityForUser, getUserToolPolicy, listConnections } from "@afe/db";
+import { getUserToolPolicy, listConnections } from "@afe/db";
 import { canLinkAdminGitHub, githubUserId } from "../actions/github-identity.ts";
 import { requestTenant } from "../auth/index.ts";
 import { requestEventAccess } from "../auth/permissions.ts";
@@ -16,6 +16,7 @@ import { toolAccounts } from "../auth/tool-accounts.ts";
 import { USER_TOOLS } from "../auth/user-routes.ts";
 import type { ConnectorModule, ServerContext } from "../context.ts";
 import { containmentService } from "../containment/index.ts";
+import { linkedGitHubIdentity } from "./identity.ts";
 import { requestContainmentHook } from "../containment/user.ts";
 import { correlationService } from "../correlation/index.ts";
 import { githubRepositoryName } from "../containment/service.ts";
@@ -62,18 +63,16 @@ async function resolveMe(ctx: ServerContext, req: FastifyRequest): Promise<Resol
   );
   const userId = await githubUserId(ctx, req);
   if (!userId) return { userId: null, named, me: null, login: null };
-  const [identity, policy, accounts] = await Promise.all([
-    getExternalIdentityForUser(ctx.pool, tenantId, userId, "github"),
+  const [identity, policy] = await Promise.all([
+    linkedGitHubIdentity(ctx, tenantId, userId),
     getUserToolPolicy(ctx.pool, tenantId, userId, "github"),
-    toolAccounts(ctx, tenantId, userId),
   ]);
-  const linked = accounts.some((a) => a.tool === "github");
-  if (!identity || !linked) return { userId, named: true, me: null, login: null };
+  if (!identity) return { userId, named: true, me: null, login: null };
   return {
     userId,
     named: true,
     login: identity.login,
-    me: { tenantId, userId, subject: identity.subject, policy, githubLinked: linked },
+    me: { tenantId, userId, subject: identity.subject, policy, githubLinked: true },
   };
 }
 

@@ -71,6 +71,7 @@ let pool: pg.Pool, afe: AfeApp;
 let alice: Awaited<ReturnType<typeof createLocalUser>>;
 const stored = new Map<string, CanonicalEvent>();
 const sourceRules = new Map<string, EventAccessRule[]>();
+const findingIds = { visible: "" };
 
 async function put(name: string, input: CanonicalEventInputLike, tenant = "default") {
   const r = await ingestEvent(pool, tenant, input);
@@ -300,6 +301,7 @@ beforeAll(async () => {
 
   const visibleId = randomUUID(),
     hiddenId = randomUUID();
+  findingIds.visible = visibleId;
   await insertDriftFinding(
     pool,
     "default",
@@ -366,6 +368,29 @@ describe("GET /api/activity (AFE-104)", () => {
       gap: null,
     });
     expect(d.activityId).toMatch(/^act_/);
+    // Exactly the fields the web client reads (apps/web/src/api/m3.ts ActivityItem).
+    expect(Object.keys(d).sort()).toEqual(
+      [
+        "id",
+        "activityId",
+        "kind",
+        "tool",
+        "action",
+        "title",
+        "outcome",
+        "occurredAt",
+        "firstAt",
+        "transitions",
+        "earlierUpdates",
+        "actor",
+        "placement",
+        "changes",
+        "drift",
+        "gap",
+        "url",
+      ].sort(),
+    );
+    expect(typeof (await get("/api/activity?limit=1")).json().snapshotSeq).toBe("number");
     // A GitHub deployment created by Vercel's app is shown as Vercel.
     const v = deploys.find((i) => i.id === stored.get("vercelDeploy")!.id)!;
     expect(v).toMatchObject({
@@ -417,12 +442,14 @@ describe("GET /api/activity (AFE-104)", () => {
       transitions: 2,
       action: "drift.finding.resolved",
       drift: { severity: "bad", summary: "visible drift" },
+      url: `/drift/${findingIds.visible}`,
       placement: { service: "Payments", environment: "prod-us", productionLike: true },
       gap: null,
     });
     const gap = all.find((i) => i.kind === "gaps" && i.transitions === 2)!;
     expect(gap.gap).toEqual({
       connection: C1,
+      connectionName: "acme (GitHub App)",
       since: at(44).toISOString(),
       until: at(45).toISOString(),
     });

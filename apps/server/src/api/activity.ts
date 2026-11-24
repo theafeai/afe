@@ -12,7 +12,6 @@
  *   the same traversal is not repeated.
  * - Every read applies the person's access rules (ADR 0020).
  */
-import type { FastifyRequest } from "fastify";
 import {
   activityIdOf,
   activityKindOf,
@@ -24,15 +23,10 @@ import {
   type CanonicalEvent,
   type JsonObject,
 } from "@afe/core";
-import {
-  getExternalIdentityForUser,
-  mergedPullRequestsForCommits,
-  queryActivity,
-  relatedActivityEvents,
-} from "@afe/db";
+import { mergedPullRequestsForCommits, queryActivity, relatedActivityEvents } from "@afe/db";
 import { requestEventAccess } from "../auth/permissions.ts";
 import { requestTenant } from "../auth/index.ts";
-import { githubUserId } from "../actions/github-identity.ts";
+import { myGitHubId } from "../me/identity.ts";
 import type { ConnectorModule, ServerContext } from "../context.ts";
 import type { PlacementView } from "../mapping/service.ts";
 import { BadRequest, pageParams, sendError, single } from "./events.ts";
@@ -62,7 +56,13 @@ export interface ActivityItem {
     title: string | null;
   }[];
   drift: { severity: "warn" | "bad"; summary: string } | null;
-  gap: { connection: string; since: string; until: string | null } | null;
+  /** `connection` is the connection id; `connectionName` its display name, when known. */
+  gap: {
+    connection: string;
+    connectionName: string | null;
+    since: string;
+    until: string | null;
+  } | null;
   url: string | null;
 }
 
@@ -86,17 +86,6 @@ function meParam(q: Record<string, unknown>): boolean {
   if (v === undefined || v === "false") return false;
   if (v === "true") return true;
   throw new BadRequest("me must be true or false");
-}
-
-/**
- * The numeric GitHub id of the requesting person, or null (not linked, or a
- * principal without a person). Same identity as GitHub operations use.
- */
-async function myGitHubId(ctx: ServerContext, req: FastifyRequest): Promise<string | null> {
-  const uid = await githubUserId(ctx, req);
-  if (!uid) return null;
-  const identity = await getExternalIdentityForUser(ctx.pool, requestTenant(req), uid, "github");
-  return identity?.subject ?? null;
 }
 
 function obj(v: unknown): JsonObject | null {
@@ -252,12 +241,18 @@ function gapOf(e: CanonicalEvent): ActivityItem["gap"] {
   if (!g) return null;
   return {
     connection: text(g.connectionId) ?? e.connectionId ?? e.target.id,
+    connectionName: text(e.target.name),
     since: text(g.startedAt) ?? e.occurredAt,
     until: text(g.endedAt),
   };
 }
 
-function urlOf(e: CanonicalEvent): string | null {
+function urlOf(e: CanonicalEvent, kind: ActivityKind): string | null {
+  // A drift item opens Afe's own finding page (a path, not a tool link).
+  if (kind === "drift") {
+    const id = text(obj(e.data.finding)?.id);
+    return id && /^[0-9a-f-]{36}$/i.test(id) ? `/drift/${id}` : null;
+  }
   return httpsUrl(e.target.url) ?? httpsUrl(obj(e.data.run)?.url) ?? null;
 }
 
@@ -391,7 +386,7 @@ export function createActivityApiModule(): ConnectorModule {
               changes: kind === "deployments" ? changesOf(e) : [],
               drift: kind === "drift" ? driftOf(e) : null,
               gap: kind === "gaps" ? gapOf(e) : null,
-              url: urlOf(e),
+              url: urlOf(e, kind),
             };
           });
           return {
