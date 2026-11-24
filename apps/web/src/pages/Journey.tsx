@@ -230,7 +230,7 @@ function JourneyLoader(props: {
 
   const back = (
     <p>
-      <Link to="/events">← Events</Link>
+      <Link to="/activity">← Activity</Link>
     </p>
   );
   if (res.loading && !res.data)
@@ -327,7 +327,7 @@ export function JourneyContent({
     <div className="page journey-page">
       <ScopeNotice />
       <p>
-        <Link to="/events">← Events</Link>
+        <Link to="/activity">← Activity</Link>
       </p>
       <header className="page-header">
         <div>

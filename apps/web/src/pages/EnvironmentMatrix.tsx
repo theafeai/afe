@@ -1,13 +1,13 @@
 import { ScopeNotice, useAccess } from "../access.tsx";
 /**
- * Environment matrix (AFE-24), the landing view: services × environments,
+ * Environment matrix (AFE-24), the Environments page: services × environments,
  * what is live in each cell, since when, how it got there and how sure Afe
  * is. Built on `GET /api/environments/state` (docs/correlation.md). Rows and
  * columns come from the mapping; targets no rule maps are shown in an
  * explicit "Unmapped" row/column, never guessed. Uncertainty (ambiguous,
  * unknown, weak, observation gaps, a stale computation) is always visible.
  *
- * The open cell is kept in the URL (`/?service=…&environment=…[&target=…]`),
+ * The open cell is kept in the URL (`/environments?service=…&environment=…[&target=…]`),
  * so the history panel can be linked to and the back button closes it.
  */
 import {
@@ -403,7 +403,7 @@ function EmptyMatrix({ connected, days }: { connected: boolean | null; days: num
         </li>
         <li>
           <strong>Deploy.</strong> The next deployment, sync or rollback appears here. Recent
-          activity is also on the <Link to="/events">event timeline</Link>.
+          activity is also in <Link to="/activity">Activity</Link>.
         </li>
       </ol>
     </Empty>

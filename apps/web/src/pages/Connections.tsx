@@ -224,8 +224,8 @@ export function ConnectionDetail({ id }: { id: string }) {
           </p>
         </div>
         <div className="toolbar">
-          <Link className="btn" to={`/events?connectionId=${encodeURIComponent(c.id)}`}>
-            Events from this connection
+          <Link className="btn" to={`/activity?connectionId=${encodeURIComponent(c.id)}`}>
+            Activity from this connection
           </Link>
           {admin && c.source === "vercel" && c.status === "active" && (
             <Link className="btn" to={`/connections/vercel/${c.id}/projects`}>

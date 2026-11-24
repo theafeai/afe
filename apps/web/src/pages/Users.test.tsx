@@ -224,16 +224,28 @@ it("hides unavailable tools, admin management, export and raw evidence for manag
         managedUser: true,
         tools: [{ tool: "github", mode: "custom", linked: false, sourceEnabled: false }],
       });
-    if (url === "/api/connections") return json({ connections: [] });
-    if (url.startsWith("/api/events")) return json({ items: [], nextCursor: null, snapshotSeq: 0 });
+    if (url === "/api/connections")
+      return json({
+        connections: ["github", "argocd", "vercel"].map((source) => ({
+          id: `c-${source}`,
+          source,
+          name: source,
+          status: "active",
+          health: { openGap: null },
+        })),
+      });
+    if (url.startsWith("/api/activity"))
+      return json({ items: [], nextCursor: null, snapshotSeq: 0 });
     throw new Error("Unexpected API call");
   });
   window.history.replaceState(null, "", "/events");
   render(<App />);
-  await screen.findByRole("heading", { name: "Events" });
-  await waitFor(() => expect(screen.getByLabelText("GitHub")).toBeTruthy());
-  expect(screen.queryByLabelText("ArgoCD")).toBeNull();
-  expect(screen.queryByLabelText("Vercel")).toBeNull();
+  await screen.findByRole("heading", { name: "Activity" });
+  const tools = await screen.findByRole("group", { name: "Tool" });
+  expect(within(tools).getByRole("button", { name: "GitHub" })).toBeTruthy();
+  expect(within(tools).getByRole("button", { name: "GitHub Actions" })).toBeTruthy();
+  expect(within(tools).queryByRole("button", { name: "ArgoCD" })).toBeNull();
+  expect(within(tools).queryByRole("button", { name: "Vercel" })).toBeNull();
   expect(screen.queryByRole("link", { name: "Users" })).toBeNull();
   expect(screen.queryByText("Export")).toBeNull();
   expect(screen.queryByRole("button", { name: "Verify audit log" })).toBeNull();
@@ -316,7 +328,7 @@ it("managed environment landing page shows an access empty state without hidden-
     if (url === "/api/drift/summary") return json({ open: 0, cells: [], targets: [] });
     throw new Error("Unexpected request");
   });
-  window.history.replaceState(null, "", "/");
+  window.history.replaceState(null, "", "/environments");
   render(<App />);
   expect(await screen.findByText("No permitted deployments")).toBeTruthy();
   expect(screen.queryByRole("link", { name: "GitHub" })).toBeNull();

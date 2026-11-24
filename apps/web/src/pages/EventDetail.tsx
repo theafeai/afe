@@ -65,7 +65,7 @@ export function EventDetailPage({ id }: { id: string }) {
     return (
       <div className="page">
         <p>
-          <Link to="/events">← Events</Link>
+          <Link to="/activity">← Activity</Link>
         </p>
         <ErrorBox error={error} onRetry={reload} title="Could not load this event" />
       </div>
@@ -81,7 +81,7 @@ export function EventDetailPage({ id }: { id: string }) {
   return (
     <div className="page">
       <p>
-        <Link to="/events">← Events</Link>
+        <Link to="/activity">← Activity</Link>
       </p>
       <header className="page-header">
         <div>
@@ -244,8 +244,8 @@ export function EventDetailPage({ id }: { id: string }) {
                     <li key={v}>
                       {param ? (
                         <Link
-                          to={`/events?${new URLSearchParams({ [param]: v }).toString()}`}
-                          title="Show related events"
+                          to={`/activity?${new URLSearchParams({ [param]: v }).toString()}`}
+                          title="Show related activity"
                         >
                           <code>{v}</code>
                         </Link>

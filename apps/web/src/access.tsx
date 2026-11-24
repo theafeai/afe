@@ -27,6 +27,7 @@ export function useAccess() {
     admin: session ? session.principal.roles.includes("admin") : true,
     visibleTool: (tool: string) => !managed || Boolean(profile?.tools.some((t) => t.tool === tool)),
     profile,
+    session,
   };
 }
 
