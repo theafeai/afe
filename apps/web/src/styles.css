@@ -288,6 +288,24 @@
   --t-text: var(--text);
   --t-tile: var(--surface-2);
 }
+/* Hand-offs (ADR 0021 decision 5): .next-<tool> names the tool a rail hands off to.
+   With .t-<tool> on the same element, a rail fades from one brand colour to the next
+   (read as linear-gradient(var(--t), var(--t-next, var(--t)))). */
+.next-github {
+  --t-next: var(--github);
+}
+.next-ghactions {
+  --t-next: var(--ghactions);
+}
+.next-argocd {
+  --t-next: var(--argocd);
+}
+.next-vercel {
+  --t-next: var(--vercel);
+}
+.next-terraform {
+  --t-next: var(--terraform);
+}
 /* Status: each .s-<tone> sets --s (shape) and --s-text (word). */
 .s-ok {
   --s: var(--ok);
@@ -2513,4 +2531,143 @@ a.alert-badge:hover {
 }
 .operation-dialog .form-end {
   margin-top: var(--space-5);
+}
+
+/* Segmented control (AFE-103, AFE-104): one choice from a few, as a pill of
+   buttons with aria-pressed. The pressed segment is a raised neutral pill; counts
+   sit in mono after the word. */
+.seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+}
+.seg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  padding: 0.3125rem 0.75rem;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+.seg button:hover {
+  color: var(--text);
+}
+.seg button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow:
+    0 1px 3px color-mix(in srgb, var(--text) 14%, transparent),
+    inset 0 0 0 1px var(--border-strong);
+}
+.seg-n {
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  font-weight: 450;
+  color: var(--muted);
+}
+
+/* A personal toggle ("Only mine", "Reviewed by me"): the person's avatar and a word;
+   pressed is an ink ring, like any other neutral selected control. */
+.me-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  height: 2rem;
+  padding: 0 0.75rem 0 0.3125rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  cursor: pointer;
+}
+.me-toggle .avatar {
+  width: 1.375rem;
+  height: 1.375rem;
+  font-size: var(--fs-xs);
+}
+.me-toggle:hover {
+  color: var(--text);
+}
+.me-toggle[aria-pressed="true"] {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* An action the person cannot take here (yet): a dashed, muted button that keeps
+   focus, and the reason under it, before any click (AFE-103). */
+.btn[aria-disabled="true"] {
+  border-style: dashed;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.btn[aria-disabled="true"]:hover {
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+.why-not {
+  display: flex;
+  gap: 0.25rem;
+  align-items: flex-start;
+  max-width: 15rem;
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+  color: var(--muted);
+}
+.why-not .icon {
+  width: 0.75rem;
+  height: 0.75rem;
+  flex: none;
+  margin-top: 1px;
+}
+.action-off {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+}
+
+/* The one attention item on a screen may breathe a soft warn glow (ADR 0021
+   decision 7); reduced motion stops it (handled globally). */
+@keyframes breathe {
+  50% {
+    box-shadow:
+      0 0 0 5px color-mix(in srgb, var(--warn-fill) 14%, transparent),
+      0 10px 36px -6px color-mix(in srgb, var(--warn-fill) var(--glow-a), transparent);
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(8px);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .seg {
+    border-radius: var(--radius);
+  }
+  .seg button {
+    border-radius: var(--radius-sm);
+  }
 }

@@ -1,0 +1,287 @@
+/* Activity (AFE-104). Tokens only (docs/design-system.md). One feed on a spine: each
+   row's logo node is ringed in its tool's brand colour (ADR 0021 decision 4); drift
+   and observation gaps sit inline with a dashed warn node. */
+.page.act-page {
+  max-width: 80rem;
+}
+
+/* Filters: kind presets and "Only mine", tool chips, then the fields. */
+.act-filters {
+  display: grid;
+  gap: var(--space-3);
+}
+.act-ftype {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+}
+.act-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  align-items: center;
+}
+.act-flabel {
+  margin-right: var(--space-1);
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.act-tchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  padding: 3px 0.75rem 3px 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    box-shadow 0.2s,
+    border-color 0.2s,
+    background 0.2s;
+}
+.act-tchip .tm {
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 50%;
+}
+.act-tchip:hover {
+  border-color: var(--border-strong);
+}
+/* A tool chip that is on: its own brand colour (a tool's mark, not a status). */
+.act-tchip[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--t) 60%, transparent);
+  background: color-mix(in srgb, var(--t) var(--tint), var(--surface));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--t) 10%, transparent);
+  color: var(--t-text);
+}
+.act-frow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: flex-end;
+}
+.act-frow select,
+.act-frow input {
+  min-width: 9rem;
+}
+.act-count {
+  padding-bottom: var(--space-2);
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+/* The feed: day headings, then rows on a spine. */
+.act-feed .day-heading {
+  display: flex;
+  gap: 0.625rem;
+  align-items: center;
+}
+.act-feed .day-heading::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+.act-list {
+  position: relative;
+  list-style: none;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+}
+.act-list::before {
+  content: "";
+  position: absolute;
+  left: 6.6875rem;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--border);
+}
+.act-row {
+  position: relative;
+  animation: rise 0.4s var(--ease) both;
+  transition: opacity 0.2s;
+}
+.act-link {
+  display: grid;
+  grid-template-columns: 4.5rem 2.75rem minmax(0, 1fr) auto;
+  gap: 0 var(--space-1);
+  align-items: start;
+  padding: 0.625rem;
+  border-radius: 10px;
+  color: inherit;
+  text-decoration: none;
+  transition: background var(--dur) var(--ease);
+}
+.act-link:hover {
+  background: color-mix(in srgb, var(--t, var(--muted)) 6%, transparent);
+  text-decoration: none;
+}
+.act-link:focus-visible {
+  outline-offset: -2px;
+}
+.act-time {
+  padding-top: 3px;
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+/* The logo node on the spine: the brand colour rings the tool's real logo. */
+.act-node {
+  position: relative;
+  z-index: 1;
+  justify-self: center;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1.5px solid var(--t);
+  border-radius: 50%;
+  background: var(--t-tile);
+}
+.act-node .tool-mark {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+/* A running item keeps its tool-coloured glow (ADR 0021 decision 5.3). */
+.act-running .act-node {
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--t) 18%, transparent),
+    0 0 16px color-mix(in srgb, var(--t) var(--glow-a), transparent);
+}
+.act-main {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.act-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.625rem;
+  align-items: center;
+  font-size: var(--fs-md);
+  line-height: var(--lh-dense);
+}
+.act-title strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.act-kind {
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--muted);
+}
+.act-where {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  align-items: center;
+  font-size: var(--fs-sm);
+}
+.act-where .icon {
+  width: 0.8125rem;
+  height: 0.8125rem;
+  color: var(--muted);
+}
+.act-svc {
+  font-weight: 550;
+}
+.act-updates {
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+}
+.act-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) 0.875rem;
+  align-items: center;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.act-meta code {
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+}
+.act-carried code {
+  color: var(--text);
+}
+.act-action {
+  color: var(--muted);
+}
+.act-note {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.act-badges {
+  display: flex;
+  gap: 0.375rem;
+  align-items: center;
+  padding-top: 2px;
+}
+
+/* Drift and gaps inline: a faint yellow tint and a dashed warn node. */
+.act-drift .act-link,
+.act-gap .act-link {
+  background: color-mix(in srgb, var(--warn-fill) 9%, transparent);
+}
+.act-drift .act-node,
+.act-gap .act-node {
+  border-style: dashed;
+  border-color: var(--warn);
+}
+.act-gap .act-node {
+  background: var(--surface);
+}
+.act-key-drift {
+  width: 1rem;
+  height: 1rem;
+  border: 1.5px dashed var(--warn);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--warn-fill) 12%, transparent);
+}
+.act-more {
+  margin-top: var(--space-2);
+}
+
+@media (max-width: 640px) {
+  .act-frow .field {
+    flex: 1 1 100%;
+  }
+  .act-frow select,
+  .act-frow input {
+    width: 100%;
+  }
+  .act-list::before {
+    left: 1.5rem;
+  }
+  .act-link {
+    grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+    gap: var(--space-1) var(--space-2);
+    padding: 0.625rem var(--space-1);
+  }
+  .act-time {
+    grid-column: 2;
+    grid-row: 1;
+    padding-top: 0;
+  }
+  .act-node {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  .act-main {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+  .act-badges {
+    grid-column: 3;
+    grid-row: 1;
+    justify-content: flex-end;
+  }
+}

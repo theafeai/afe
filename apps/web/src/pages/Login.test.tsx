@@ -49,7 +49,7 @@ describe("login", () => {
     expect(window.localStorage.length).toBe(0);
     expect(window.sessionStorage.length).toBe(0);
     await waitFor(() =>
-      expect(calls.some((c) => c.url.startsWith("/api/events") && c.method === "GET")).toBe(true),
+      expect(calls.some((c) => c.url.startsWith("/api/activity") && c.method === "GET")).toBe(true),
     );
   });
 

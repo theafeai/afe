@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { CanonicalEvent } from "@afe/core/types";
 import { setFetch } from "../api/client.ts";
 import type { ConnectionWithHealth, EventItem } from "../api/types.ts";
-import { App } from "../App.tsx";
+import { Router } from "../router.tsx";
+import { Timeline } from "./Timeline.tsx";
 import { qualifiedAction } from "../format.ts";
 
 function ev(seq: number, patch: Partial<CanonicalEvent>): EventItem {
@@ -134,6 +135,8 @@ beforeEach(() => {
 
 afterEach(() => cleanup());
 
+// `/events` now redirects to Activity (AFE-104); the event log itself still opens
+// for journey highlights, so its rendering is tested on the component.
 describe("Timeline", () => {
   it("distinguishes the Afe actor and credential owner on lifecycle events", async () => {
     pages.first = {
@@ -147,7 +150,11 @@ describe("Timeline", () => {
       ],
       nextCursor: null,
     };
-    render(<App />);
+    render(
+      <Router>
+        <Timeline />
+      </Router>,
+    );
     const row = (await screen.findByText("afe.connection.created")).closest("li")!;
     expect(within(row).getByText("Afe actor")).toBeTruthy();
     expect(within(row).getByText("Administrator")).toBeTruthy();
@@ -156,7 +163,11 @@ describe("Timeline", () => {
   });
 
   it("shows open observation gaps, gap events and reconciled events distinctly", async () => {
-    render(<App />);
+    render(
+      <Router>
+        <Timeline />
+      </Router>,
+    );
     expect(await screen.findByText(/Data may be missing from ArgoCD/)).toBeTruthy();
     const gapRow = (await screen.findByText(/Observation gap opened/)).closest("li")!;
     expect(gapRow.className).toContain("row-gap-opened");
@@ -174,7 +185,11 @@ describe("Timeline", () => {
   });
 
   it("qualifies event names with their source tool and keeps the right-side badges", async () => {
-    render(<App />);
+    render(
+      <Router>
+        <Timeline />
+      </Router>,
+    );
     const row = (await screen.findByText("github.deployment.created")).closest("li")!;
     const badges = row.querySelector(".row-badges")!;
     expect(within(badges as HTMLElement).getByText("GitHub")).toBeTruthy();
@@ -191,7 +206,11 @@ describe("Timeline", () => {
   });
 
   it("loads more with the cursor and the same resolved time range", async () => {
-    render(<App />);
+    render(
+      <Router>
+        <Timeline />
+      </Router>,
+    );
     await screen.findByText("github.deployment.created");
     fireEvent.click(screen.getByRole("button", { name: "Load more" }));
     expect(await screen.findByText("github.workflow_run.completed")).toBeTruthy();
@@ -205,7 +224,11 @@ describe("Timeline", () => {
   });
 
   it("syncs filter changes to the URL and refetches", async () => {
-    render(<App />);
+    render(
+      <Router>
+        <Timeline />
+      </Router>,
+    );
     await screen.findByText("github.deployment.created");
     await act(async () => {
       fireEvent.change(screen.getByLabelText("Trigger"), { target: { value: "manual" } });
@@ -255,7 +278,11 @@ describe("Timeline", () => {
         },
       );
     });
-    render(<App />);
+    render(
+      <Router>
+        <Timeline />
+      </Router>,
+    );
     expect(await screen.findByText("cursor does not match")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
@@ -275,7 +302,11 @@ describe("Timeline", () => {
         ),
     );
     window.history.replaceState(null, "", "/events");
-    render(<App />);
+    render(
+      <Router>
+        <Timeline />
+      </Router>,
+    );
     expect(await screen.findByText("Nothing recorded yet")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Connect GitHub, ArgoCD or Vercel/ })).toBeTruthy();
   });
