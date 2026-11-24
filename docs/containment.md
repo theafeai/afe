@@ -106,6 +106,25 @@ head. Errors and `unknown` are never cached. The `containment.prune` job
 (daily) deletes rows not used within the retention window (`last_used_at`).
 The table is derived data and may be truncated at any time.
 
+## Managed users (AFE-99)
+
+A locally managed user's views (journeys with `include=containment`, My changes)
+compare commits only with **their own linked GitHub account** (ADR 0020), never the
+App installation, whose access is wider than theirs:
+
+- a comparison runs only for a repository the user's own access lists
+  (`repository:<owner>/<name>`, from the five-minute access cache), and only
+  between commits from their own access-filtered view;
+- the request uses the user's token (`isContainedAs`), with its own rate-limit
+  bucket; a refusal is `forbidden` or `commit_not_found` with the user's account named;
+- a cached comparison is served only after that repository check: ancestry of two
+  commits is a fact of a repository the user can read. Results computed with the
+  user's token are cached like any other;
+- without a linked GitHub account in Source mode, no comparison runs (`containment`
+  is `[]`).
+
+`GET /api/containment` (tenant-wide, installation-backed) stays closed to managed users.
+
 ## Reuse (AFE-20)
 
 `containmentService(ctx)` (apps/server/src/containment) returns the service

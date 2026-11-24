@@ -352,8 +352,9 @@ describe("source control events", () => {
       },
     });
     expect(e.data.correlationHints).toBeUndefined();
-    // Commit messages and emails stay out of the event (R8).
-    expect(JSON.stringify(e.data)).not.toMatch(/Bump API version|@example\.com/);
+    // Only the head commit's subject line is kept (AFE-103): no body, trailers or emails (R8).
+    expect(e.data.subject).toBe("Bump API version");
+    expect(JSON.stringify(e.data)).not.toMatch(/Deploys acme|Prepare release|@example\.com/);
   });
 
   it("branch creation, deletion and tag creation", () => {
@@ -399,6 +400,14 @@ describe("source control events", () => {
     });
     expect(opened.data.correlationHints).toBeUndefined();
     expect(JSON.stringify(opened.data)).not.toMatch(/Implements login|bob@example/);
+    // The title is kept, sanitised, for readers of the repository (AFE-103).
+    expect(opened.data.title).toBe("Add login endpoint");
+    const hostile = one(
+      variant("pull_request.opened", (f) => {
+        f.payload.pull_request.title = `Fix ${String.fromCodePoint(0x202e)}it\nSigned-off-by: Bob <bob@example.com>`;
+      }),
+    );
+    expect(hostile.data.title).toBe("Fix it");
 
     const sync = one("pull_request.synchronize");
     expect(sync.sourceEventId).toBe(

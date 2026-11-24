@@ -304,6 +304,9 @@ export function registerAuth(app: FastifyInstance, options: AuthOptions): Regist
           "/api/environments/:service/:environment/history",
           "/api/journeys",
           "/api/events/:id/links",
+          // Own identity and changes, through the user's own access (AFE-103).
+          "/api/me",
+          "/api/me/changes",
           "/api/drift/findings",
           "/api/drift/findings/:id",
           "/api/drift/summary",

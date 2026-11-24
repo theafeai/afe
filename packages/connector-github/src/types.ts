@@ -72,6 +72,8 @@ export interface GitHubWorkflowRun {
   head_sha: string;
   path?: string;
   display_title?: string;
+  /** Webhook payloads only; Afe keeps the sanitised first line (`displayTitle`). */
+  head_commit?: { message?: string | null } | null;
   actor?: GitHubUser | null;
   triggering_actor?: GitHubUser | null;
   created_at: string;

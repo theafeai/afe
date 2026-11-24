@@ -27,6 +27,7 @@ export {
   type LiveResult,
 } from "./live.ts";
 export * from "./service.ts";
+export { canReadRepository, requestContainmentHook, type ContainmentHook } from "./user.ts";
 
 export const CONTAINMENT_ROUTE = "/api/containment";
 export const CONTAINMENT_JOBS = { PRUNE: "containment.prune" } as const;

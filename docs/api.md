@@ -73,6 +73,7 @@ source RBAC, token scopes) has no `reason` and is a real permission error.
 | `GET /api/events/:id/links`                           | Events related to one event, with typed evidence and confidence                                |
 | `/api/drift/...`                                      | Drift and untracked deploy findings, settings (see [below](#drift-findings))                   |
 | `/api/setup`                                          | Inferred setup and admin overrides (see [below](#setup-inferred-environments-and-overrides))   |
+| `GET /api/me`, `GET /api/me/changes`                  | Who am I to Afe; my changes and where each has got to (see [below](#my-changes))             |
 
 Errors: `400 {"error":"bad_request","message":...}` for invalid parameters
 (including unknown parameters: a typo never silently widens a query),
@@ -388,6 +389,146 @@ is `commit` included in the live commit? Details, permissions and limits:
   of the repository nor a GitHub connection covering it (also for another
   tenant's repository). `400` for invalid parameters.
 
+## My changes
+
+The signed-in person's own pull requests and commits, and where each has got to
+(AFE-103, viewer access, managed users allowed). Every read goes through the
+caller's access rules (ADR 0020): a change, its title and its environments appear
+only for repositories the caller can read. Responses are `no-store`.
+
+### `GET /api/me`
+
+```json
+{
+  "principal": { "id": "…", "name": "Sam Torres", "admin": false },
+  "github": { "linked": true, "login": "samt", "id": 123456 },
+  "tools": [{ "tool": "github", "linked": true }],
+  "hints": [{ "code": "missing_pull_requests_permission", "message": "…" }]
+}
+```
+
+- `github.id` is the numeric GitHub user id from the linked identity; changes are
+  matched by it, never by login. `linked` is false until GitHub is linked in Profile.
+- `tools`: the caller's tools in Source mode (administrators: GitHub only).
+- `hints[].code`: `named_user_required` (no named Afe user, for example a viewer
+  token), `github_not_linked`, `missing_pull_requests_permission` and
+  `missing_contents_permission` (an active GitHub App installation lacks
+  `pull_requests: read` or `contents: read`, so pull requests or pushes are not seen).
+
+### `GET /api/me/changes`
+
+Query: `state` (`open`, default, or `all`), `repository` (`owner/name`),
+`reviewed` (`true` also lists changes the caller only reviewed, that is approved
+or rejected a deployment of; pull request reviews are not observed yet), `limit` (1 to 100, default
+25), `cursor`. Unknown parameters answer `400`.
+
+What counts as the caller's, by numeric GitHub id (never the login): the same rule
+as the Activity feed's "only mine": a GitHub event whose actor or triggering user
+(`actor.triggeredBy`) is the caller, or a pull request event of a pull request they
+authored (`data.author.id`). Each such event is attributed to the pull request or
+commit it is about (pushes, runs and deployments they started, pull requests they
+opened or merged). A commit is folded into its pull request when the pull request
+names it (head or merge commit) or a run says it belongs to one. Without a linked
+GitHub identity the list is empty.
+
+```json
+{
+  "items": [
+    {
+      "change": {
+        "kind": "pr",
+        "state": "merged",
+        "repository": "acme/payments",
+        "number": 4211,
+        "sha": "7f3c9a1…",
+        "title": "Retry card authorisation once on 502",
+        "author": { "login": "samt", "id": 123456 },
+        "openedAt": "2026-11-24T09:12:00.000Z",
+        "mergedAt": "2026-11-24T10:01:00.000Z",
+        "url": "https://github.com/acme/payments/pull/4211"
+      },
+      "reach": {
+        "latest": {
+          "state": "waiting",
+          "environment": "Production",
+          "on": { "kind": "team", "name": "release-managers" },
+          "since": "2026-11-24T10:20:00.000Z"
+        },
+        "checks": { "state": "passed", "at": "…", "tool": "github_actions" },
+        "environments": [
+          {
+            "id": "staging",
+            "name": "Staging",
+            "productionLike": false,
+            "state": "reached",
+            "at": "…",
+            "tool": "github_actions",
+            "current": true
+          },
+          {
+            "id": "production",
+            "name": "Production",
+            "productionLike": true,
+            "state": "waiting",
+            "at": "…",
+            "tool": "github_actions",
+            "current": false
+          }
+        ]
+      },
+      "actions": [
+        {
+          "id": "github.review_deployment",
+          "label": "Review pending deployments",
+          "allowed": false,
+          "reason": "GitHub doesn't list you as a reviewer for Production.",
+          "target": { "kind": "run", "eventId": "…", "connectionId": "…" }
+        }
+      ]
+    }
+  ],
+  "nextCursor": null,
+  "snapshotSeq": 81234
+}
+```
+
+- `change.kind`: `pr` or `commit`. `change.state` (pull requests): `open`, `draft`,
+  `merged` or `closed`, from the stored pull request events (`draft` only for events
+  stored since AFE-103); `null` for commits or when not observed. `sha` is the merge commit of a merged pull
+  request, else its newest head; `title` is the PR title or the commit's subject
+  line (first line, at most 200 characters, control, bidi and zero-width characters
+  removed), or `null` when not observed. Render it as plain text.
+- `reach.environments[]`: the organisation's own environments that appear in the
+  caller's view, in the organisation's order (mapping and inferred setup, ADR 0019),
+  then unmapped tool environments of this repository. `state`: `reached` (a
+  placement of this change, of a commit that carried it on (merge commit, the head
+  of a batch), or a live commit that contains it, see
+  [containment](containment.md#managed-users-afe-99)), `deploying`, `waiting` (an
+  approval the tool records), `failed`, `not_yet` (the repository deploys there,
+  this change has not) or `not_deployed_here` (the repository does not deploy
+  there). `current`: still live there.
+- `reach.latest.state`: `waiting` when an approval is open, otherwise the newest of
+  `deployed`, `deploying`, `failed`, `building`, `built`; `not_started` when nothing
+  is seen. `on.kind`: `person`, `team`, `tool` or `unknown`.
+- `reach.checks.state`: workflow runs of the change's own commits, latest attempt of
+  each: `running`, `failed`, `passed` or `none`.
+- `actions[]`: catalog operations (`github.rerun_failed`,
+  `github.review_deployment`). `target: {kind, eventId, connectionId}` is what the
+  existing prepare/confirm endpoints take: `kind` is `run` for both (reviewing a
+  pending deployment is an operation on its workflow run), `eventId` the run's
+  event, `connectionId` the GitHub connection that observed it. `allowed` is a prediction from the
+  caller's link, Afe policy and the reviewers GitHub listed; the action endpoints
+  check live with GitHub.
+- `state=open` leaves out closed, unmerged pull requests and changes that have
+  reached every environment their repository deploys to with no checks running
+  or failing.
+- Ordering: newest activity first. `cursor` continues the same query (same
+  parameters and access) pinned to `snapshotSeq`; a cursor from another query
+  answers `400`. At most 200 changes are evaluated per request; `nextCursor`
+  continues from there.
+- Containment comparisons: at most 3 per change and 20 per request, 3 s each,
+  cached.
+
 ## Environments and journeys
 
 Correlation (AFE-20, viewer access, tenant of the caller). How it works, the
@@ -676,7 +817,10 @@ in the window carries the commit in that repository.
   ([commit containment](#commit-containment)); `containment` then lists
   `{placementEventId, liveCommitSha, contained, reason, environmentKey}` and
   included ones appear in `environments` with `via: "containment"`. Without
-  it `containment` is `null` and no GitHub call is made.
+  it `containment` is `null` and no GitHub call is made. For a locally managed
+  user the comparison uses their own linked GitHub account and runs only for a
+  repository their access lists; without a linked account it is `[]`
+  ([containment.md](containment.md#managed-users-afe-99)).
 
 ### `GET /api/events/:id/links`
 

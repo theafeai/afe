@@ -48,6 +48,7 @@ import {
   type ProvenanceLookup,
 } from "./artifact.ts";
 import { githubRawPayload } from "./raw-payload.ts";
+import { displayTitle } from "./titles.ts";
 import type {
   GitHubDeployment,
   GitHubDeploymentStatus,
@@ -418,6 +419,8 @@ export function workflowRunEvent(
       // jobs appear as jobs of this run ("caller job / called job").
       referencedWorkflows: referenced,
       pullRequests: (run.pull_requests ?? []).map((pr) => pr.number),
+      // Subject line of the run's head commit only, sanitised (AFE-103).
+      subject: displayTitle(run.head_commit?.message),
     },
   };
 }
@@ -1092,6 +1095,8 @@ export function pushEvent(
       baseRef: optString(p.base_ref) ?? null,
       commitCount: commits.length,
       pusher: optString(pusher?.name) ?? null,
+      // Subject line of the head commit only, sanitised (AFE-103); never the body or trailers.
+      subject: displayTitle(headCommit?.message),
     },
   };
 }
@@ -1190,9 +1195,12 @@ function mapPullRequest(
       baseRef: baseName ?? null,
       baseSha: isSha(baseRef.sha) ? (baseRef.sha as string) : null,
       merged: pr.merged === true,
+      draft: pr.draft === true,
       mergeCommitSha: mergeSha,
       mergedBy: (mergedBy as JsonObject | null) ?? null,
       author: (githubActor(pr.user as GitHubUser | undefined) as JsonObject | null) ?? null,
+      // First line only, sanitised (AFE-103, docs/security/data-inventory.md).
+      title: displayTitle(pr.title),
       ...(transition === "synchronize" && isSha(p.before) ? { before: p.before as string } : {}),
     },
   });
