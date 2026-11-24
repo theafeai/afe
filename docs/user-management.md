@@ -122,8 +122,21 @@ not disclosed. The setup view (`GET /api/setup`) is reduced the same way: only
 those environments, with each field's value and whether Afe inferred it or an
 admin set it, but no reasons, evidence, cadence, raw tool values or the name
 of the admin who set a value (see [api.md](api.md#get-apisetup-viewer)). Setup
-changes stay admin-only. Rule previews, mapping edits, drift settings, raw evidence and
-remote commit-containment comparisons remain unavailable to managed users.
+changes stay admin-only. Rule previews, mapping edits, drift settings and raw evidence
+remain unavailable to managed users.
+
+Commit containment ("is my commit live?", AFE-99) runs for managed users only through
+their own linked GitHub account, never the GitHub App installation: the comparison is
+made with the user's own token, and only for a repository their own access lists.
+Without a linked account in Source mode no comparison runs. The tenant-wide
+`GET /api/containment` stays administrator-only.
+
+**My changes** (`GET /api/me/changes`, AFE-103) lists the user's own pull requests and
+commits, matched by their numeric GitHub id (never the login), and where each has got
+to in the organisation's own environments. It is built from the same access-filtered
+view as journeys: a change, its title and its environments appear only for
+repositories the user's own GitHub account can read (within the five-minute access
+cache). Linking GitHub in Profile is required; `GET /api/me` says what is missing.
 Standalone open-source Afe does not provide audit exports.
 
 ## Linking personal tool accounts

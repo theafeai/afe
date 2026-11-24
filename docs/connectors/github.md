@@ -228,8 +228,14 @@ Per [research 0001](../research/0001-cross-tool-flow.md#what-the-connectors-must
 - `pull_request`: `commitShas` = `head.sha` (+ `merge_commit_sha` when merged),
   `refs` = base (and head, same repository only), `pullRequests`;
 - `push` and `pull_request`: `upstreamCommitShas` = full SHAs found in commit
-  messages / the PR body. The text itself is never put in the event. (Before AFE-18
+  messages / the PR body. The body text itself is never put in the event. (Before AFE-18
   these keys were written to `data.correlationHints`.)
+- Display titles (AFE-103): `pull_request` events keep the PR title as `data.title`;
+  `push` events keep the head commit's subject line as `data.subject`; `workflow_run`
+  events keep their head commit's subject line as `data.subject`. Each is the first
+  line only, at most 200 code points, with control, bidi and zero-width characters
+  removed (`displayTitle`); never a commit body or trailer (`Signed-off-by`,
+  `Co-authored-by` carry email addresses). Events stored before this have no title.
 
 `refs` are fully qualified where GitHub says what they are (`push.ref`, PR base/head,
 `repository_dispatch.branch`). `workflow_run.head_branch` and `deployment.ref` can be a
@@ -268,7 +274,8 @@ lists the removed paths; otherwise it is the exact signed bytes. Kept: commit me
 and run display titles (commit metadata), deployment review comments (the reviewer's
 reason), and the caller-supplied `deployment.payload` and
 `repository_dispatch.client_payload`. Those two are arbitrary data and may contain
-personal data; they are never copied into `data`.
+personal data; they are never copied into `data`. Only the sanitised first line of a
+commit message or PR title is copied into `data` (see above).
 
 ### To verify against docs / a test org
 

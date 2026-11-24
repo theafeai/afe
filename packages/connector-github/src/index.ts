@@ -16,5 +16,6 @@ export * from "./mapping.ts";
 export * from "./reconcile.ts";
 export * from "./artifact.ts";
 export * from "./compare.ts";
+export * from "./titles.ts";
 export * from "./oauth.ts";
 export * from "./operations.ts";
