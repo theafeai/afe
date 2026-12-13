@@ -53,6 +53,21 @@ export function formatRelative(iso: string | null | undefined, now: Date = new D
   return ms >= 0 ? `${formatDuration(ms)} ago` : `in ${formatDuration(ms)}`;
 }
 
+/**
+ * Compact age for dense cells (AFE-133, the matrix's second line): "12 min", "3 h",
+ * "2 d"; hours are rounded, days floored. "now" under a minute; "in 3 h" ahead.
+ */
+export function formatAgeShort(iso: string | null | undefined, now: Date = new Date()): string {
+  if (!iso) return "—";
+  const ms = now.getTime() - new Date(iso).getTime();
+  if (Number.isNaN(ms)) return "—";
+  const m = Math.floor(Math.abs(ms) / 60_000);
+  if (m < 1) return "now";
+  const h = Math.round(m / 60);
+  const text = m < 60 ? `${m} min` : h < 24 ? `${h} h` : `${Math.max(1, Math.floor(m / 1440))} d`;
+  return ms >= 0 ? text : `in ${text}`;
+}
+
 export function shortHash(h: string | null | undefined, n = 12): string {
   if (!h) return "—";
   return h.length > n ? `${h.slice(0, n)}…` : h;

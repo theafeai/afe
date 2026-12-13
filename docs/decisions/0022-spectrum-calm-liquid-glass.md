@@ -54,19 +54,26 @@ the landing page.
    most three blurred layers per screen; never blur rows or cells.
 6. **Glass always has a solid fallback.** Without `backdrop-filter`, with
    `prefers-reduced-transparency` or `prefers-contrast: more`, the tiers become the
-   solid surface; `forced-colors` paints them in system colours. Text contrast is
+   solid surface in both themes (each fallback matches the dark blocks' specificity),
+   and the last two switch the ambient field off; `forced-colors` paints them in
+   system colours. Text contrast is
    checked against every tier composited over the field and over a "busy" backdrop;
    fills never drop below .72 (light) / .68 (dark), and `--muted` darkens to `#5F6878`
    in light so the worst case passes.
 7. **More space.** `--space-8` 64px and `--space-9` 96px; `--control-h` 40px;
    `--radius-sm/--radius/--radius-lg` 10/14/20px and `--radius-xl` 28px; `--row-h`
-   52px; `--sidebar-w` 264px; `--content-w` 1200px. Pages pad 64/56/96px, panels sit
+   52px; `--sidebar-w` 264px; `--content-w` 1200px. Space and size tokens are px, so
+   they render at these values on the 15px root. Pages pad 64/56/96px, panels sit
    32px apart, the legend is one line with the screen's keys behind a "Key"
    disclosure.
 8. **Environments, two-line cells.** Line 1: what is live (mono) and one certainty
-   badge (plus a gap flag when there is one). Line 2: since when, the placement kind
-   only when it is not a plain deploy, and the source tool's name in its text colour,
-   with the tool's brand stroke as a 3px rail on the cell. Target, content age and
+   badge, never wrapped. Line 2: a solid warn triangle when the cell has a flag
+   (evidence in a gap, possibly stale, targets differ; the words in its tooltip, for
+   screen readers and in the panel), since when in the short form ("3 h"), the
+   placement kind only when it is not a plain deploy (it gives way first when space
+   is short), and the source tool's name in its text colour, never cut off ("Actions"
+   for GitHub Actions, as in the mock-up), with the tool's brand stroke as a 3px rail
+   on the cell. Target, content age and
    evidence go to the history side panel, the hover title and screen readers. Gap
    banners collapse into one "N gaps" pill in the page header that opens the panel as
    an overlay; freshness moves to the header's right side and into "How to read

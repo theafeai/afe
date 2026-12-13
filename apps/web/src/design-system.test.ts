@@ -559,9 +559,78 @@ describe(`design system (${DOC})`, () => {
     const ALL = ["--glass-1", "--glass-2", "--glass-3"];
     for (const t of solid(noFilter, ALL)) failures.push(`${t}: not solid without backdrop-filter`);
     for (const t of solid(reduced, ALL)) failures.push(`${t}: not solid for reduced transparency`);
-    for (const t of solid(contrast, ["--glass-1", "--glass-2"]))
-      failures.push(`${t}: not solid for more contrast`);
+    for (const t of solid(contrast, ALL)) failures.push(`${t}: not solid for more contrast`);
     expect(failures, `Glass needs its fallbacks (${DOC}, Glass)`).toEqual([]);
+  });
+
+  it("glass: the fallbacks win in both themes, and switch the ambient field off (ADR 0022)", () => {
+    // The theme blocks set --glass-* with these selectors. A fallback only applies in a
+    // theme if, for every theme selector that matches, one of its own selectors matches
+    // too with at least the same specificity, and it comes after the theme blocks.
+    const THEME_SELECTORS = [
+      ":root",
+      ':root:not([data-theme="light"])',
+      ':root[data-theme="dark"]',
+    ];
+    const DATA_THEMES = [null, "light", "dark"] as const;
+    const specificity = (sel: string) =>
+      (sel.replace(/:not\(/g, "(").match(/\[[^\]]*\]|:[\w-]+/g) ?? []).length;
+    const matches = (sel: string, theme: string | null) => {
+      const m = /^:root((?::not\(\[data-theme="\w+"\]\)|\[data-theme="\w+"\])*)$/.exec(sel);
+      if (!m) return false;
+      return [...m[1]!.matchAll(/(:not\()?\[data-theme="(\w+)"\]/g)].every((p) =>
+        p[1] ? theme !== p[2] : theme === p[2],
+      );
+    };
+    const darkBlock = stylesCss.indexOf(':root[data-theme="dark"]');
+    const themesEnd = stylesCss.indexOf("}", darkBlock);
+    const FALLBACKS: [string, RegExp, boolean][] = [
+      [
+        "no backdrop-filter",
+        /@supports not \(\(backdrop-filter: blur\(1px\)\) or \(-webkit-backdrop-filter: blur\(1px\)\)\)\s*\{/g,
+        false,
+      ],
+      ["reduced transparency", /@media \(prefers-reduced-transparency: reduce\)\s*\{/g, true],
+      ["more contrast", /@media \(prefers-contrast: more\)\s*\{/g, true],
+    ];
+    const failures: string[] = [];
+    for (const [name, prelude, noField] of FALLBACKS) {
+      const rules = [...stylesCss.matchAll(prelude)].flatMap((m) => {
+        let depth = 0;
+        let end = m.index;
+        for (let j = m.index + m[0].length - 1; j < stylesCss.length; j++) {
+          if (stylesCss[j] === "{") depth++;
+          else if (stylesCss[j] === "}" && --depth === 0) {
+            end = j;
+            break;
+          }
+        }
+        const body = stylesCss.slice(m.index + m[0].length, end);
+        return [...body.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+          .filter((r) => /--glass-[123]\s*:/.test(r[2]!))
+          .map((r) => ({
+            at: m.index,
+            selectors: r[1]!.split(",").map((x) => x.trim()),
+            body: r[2]!,
+          }));
+      });
+      if (rules.length === 0) failures.push(`${name}: no token fallback for the glass tiers`);
+      for (const r of rules) {
+        if (r.at < themesEnd) failures.push(`${name}: comes before the dark theme blocks`);
+        for (const themeSel of THEME_SELECTORS)
+          for (const theme of DATA_THEMES)
+            if (
+              matches(themeSel, theme) &&
+              !r.selectors.some((f) => matches(f, theme) && specificity(f) >= specificity(themeSel))
+            )
+              failures.push(
+                `${name}: loses to ${themeSel} (data-theme ${theme ?? "unset"}); list all three theme selectors`,
+              );
+        if (noField && !/--aurora\s*:\s*0%/.test(r.body))
+          failures.push(`${name}: the ambient field stays on (--aurora: 0%)`);
+      }
+    }
+    expect(failures, `Glass fallbacks must apply in light and dark (${DOC}, Glass)`).toEqual([]);
   });
 
   it("motion: nothing in the spectrum moves except the live indicators (ADR 0022)", () => {

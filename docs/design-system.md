@@ -91,7 +91,10 @@ Contents: [Rules](#rules) · [Principles](#principles) · [Tokens](#tokens) ·
     `prefers-reduced-transparency` (no blur) and `forced-colors` (system colours)
     fallbacks, and the token fallbacks turn the tiers solid without
     `backdrop-filter`, for reduced transparency and for `prefers-contrast: more`.
-    **[enforced]**
+    Each token fallback lists all three theme selectors (`:root`,
+    `:root:not([data-theme="light"])`, `:root[data-theme="dark"]`) and comes after
+    the theme blocks, so it wins in light and dark; reduced transparency and more
+    contrast also set `--aurora: 0%`. **[enforced]**
 17. **Meaning is never carried by colour alone.** Every coloured state also has
     a word, a shape or an icon.
 18. **Check light and dark** for every visual change, at desktop width and at
@@ -177,8 +180,10 @@ Tools today: `github` (ink), `ghactions` (GitHub Actions blue `#2088FF`), `argoc
 | Motion        | `--dur` 120ms · `--ease`; respect `prefers-reduced-motion` (handled globally)                                                                                                                                              |
 | Layout        | `--dialog-w` (confirmation dialog width) · `--sidebar-w` · `--topbar-h` · `--sticky-top` (use for any `position: sticky` offset)                                                                                           |
 
-Prefer the spacing and size tokens for new CSS. Some older page rules still
-use literal `rem` values; convert them when you touch those rules.
+Prefer the spacing and size tokens for new CSS. Spacing and size tokens are in px:
+the root font is 15px (`--fs-base`), so `rem` would render them at 15/16 of the
+scale. Some older page rules still use literal `rem` values; convert them to the
+tokens (or px) when you touch those rules.
 
 ## Glass
 
@@ -188,7 +193,7 @@ right, at `--aurora`). Data never sits on the field directly.
 
 | Tier      | Used for                                                                | Selectors in `styles.css`                                                                |
 | --------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| 1 chrome  | Sidebar, tool legend, sticky day headings, toolbars                     | `.glass-1`, `.sidebar`, `.legend`, `.day-heading`                                        |
+| 1 chrome  | Sidebar, tool legend, sticky day headings, toolbars                     | `.glass-1`, `.sidebar`, `.legend::before`, `.day-heading`                                |
 | 2 panel   | Cards, tables, the timeline, the matrix, connect cards, journey lanes   | `.glass-2`, `.card`, `.table-wrap`, `.events`, `.connect-card`                           |
 | 3 overlay | Dialogs, menus, popovers, the history side panel, toasts, the auth card | `.glass-3`, `.toast`, `.legend-pop`, `.gap-pop`, `.operation-dialog`, `.card.login-card` |
 | inset     | Chips, legend pills, segmented controls and hover fills inside glass    | `--glass-inset` (never text on inset over the bare field)                                |
@@ -197,9 +202,14 @@ right, at `--aurora`). Data never sits on the field directly.
   write `backdrop-filter` in page CSS (rule 16).
 - Inside a panel, tables and lists join the panel (`.card .table-wrap` has no second
   blur). At most three blurred layers on a screen; never blur rows or cells.
+- An element with a `backdrop-filter` is the backdrop root of everything inside it,
+  so an overlay nested in blurred chrome cannot blur the page under it. Chrome that
+  holds an overlay paints its glass on `::before` instead (the legend and its "Key"
+  popover).
 - Fallbacks: no `backdrop-filter` support, `prefers-reduced-transparency` and
-  `prefers-contrast: more` turn the tiers into the solid surface; `forced-colors`
-  paints them in system colours. The fallback is the Ink look with the new space.
+  `prefers-contrast: more` turn the tiers into the solid surface, in both themes;
+  the last two also switch the ambient field off. `forced-colors` paints them in
+  system colours. The fallback is the Ink look with the new space.
 - Hover lift (2px and `--glass-shadow-lift`, `.connect-card`) is off under reduced
   motion.
 

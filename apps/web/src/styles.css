@@ -154,22 +154,24 @@
   --lh-tight: 1.2; /* headings */
 
   /* Space, shape, depth, motion */
-  --space-1: 0.25rem;
-  --space-2: 0.5rem;
-  --space-3: 0.75rem;
-  --space-4: 1rem;
-  --space-5: 1.5rem;
-  --space-6: 2rem;
-  --space-7: 3rem;
-  --space-8: 4rem;
-  --space-9: 6rem;
+  /* Space and control sizes are px (ADR 0022): the root font is 15px (--fs-base), so
+     rem would render them at 15/16 of the scale. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
   --radius-sm: 10px;
   --radius: 14px;
   --radius-lg: 20px;
   --radius-xl: 28px;
   --radius-pill: 999px;
-  --control-h: 2.5rem;
-  --row-h: 3.25rem;
+  --control-h: 40px;
+  --row-h: 52px;
   --shadow-xs: 0 0 0 0 transparent;
   --shadow-sm: 0 1px 2px rgba(13, 17, 23, 0.05), 0 4px 12px rgba(13, 17, 23, 0.06);
   --shadow-md: 0 12px 32px -12px rgba(13, 17, 23, 0.18), 0 2px 6px rgba(13, 17, 23, 0.06);
@@ -320,16 +322,23 @@
 
 /* Glass fallbacks (ADR 0022): wherever blur is missing or unwanted, every tier becomes
    the solid Ink surface, so text never depends on what is behind it. The rules that
-   switch the blur itself off are with the glass tiers under "Base". */
+   switch the blur itself off are with the glass tiers under "Base".
+   Each fallback names all three theme selectors, so it matches the specificity of the
+   dark blocks above and, coming after them, wins in both themes. The values are
+   var() references, so each theme gets its own solid surface. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  :root {
+  :root,
+  :root:not([data-theme="light"]),
+  :root[data-theme="dark"] {
     --glass-1: var(--surface);
     --glass-2: var(--surface);
     --glass-3: var(--surface);
   }
 }
 @media (prefers-reduced-transparency: reduce) {
-  :root {
+  :root,
+  :root:not([data-theme="light"]),
+  :root[data-theme="dark"] {
     --glass-1: var(--surface);
     --glass-2: var(--surface);
     --glass-3: var(--surface);
@@ -338,10 +347,14 @@
   }
 }
 @media (prefers-contrast: more) {
-  :root {
+  :root,
+  :root:not([data-theme="light"]),
+  :root[data-theme="dark"] {
     --glass-border: var(--border-strong);
     --glass-1: var(--surface);
     --glass-2: var(--surface);
+    --glass-3: var(--surface);
+    --aurora: 0%;
   }
 }
 
@@ -435,7 +448,7 @@ body::before {
    rows or cells, only on their container. */
 .glass-1,
 .sidebar,
-.legend,
+.legend::before,
 .day-heading {
   background: var(--glass-1);
   -webkit-backdrop-filter: var(--glass-blur-1);
@@ -483,7 +496,7 @@ body::before {
 @media (prefers-reduced-transparency: reduce) {
   .glass-1,
   .sidebar,
-  .legend,
+  .legend::before,
   .day-heading,
   .glass-2,
   .card,
@@ -504,7 +517,7 @@ body::before {
 @media (forced-colors: active) {
   .glass-1,
   .sidebar,
-  .legend,
+  .legend::before,
   .day-heading,
   .glass-2,
   .card,
@@ -745,8 +758,8 @@ details > summary:hover {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 0.625rem;
-  height: 2.25rem;
+  gap: 10px;
+  height: 36px;
   padding: 0 var(--space-3);
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
@@ -789,8 +802,8 @@ details > summary:hover {
   content: "";
   position: absolute;
   left: var(--space-1);
-  top: 0.5625rem;
-  bottom: 0.5625rem;
+  top: 10px;
+  bottom: 10px;
   width: 2px;
   border-radius: 2px;
   background: var(--spectrum);
@@ -1799,17 +1812,21 @@ legend {
 /* The tool legend (ToolLegend, ADR 0021 decision 3, ADR 0022): one line of chrome glass,
    sticky under the page title on every screen that colour-codes tools. Lists only the
    connected tools, each with its logo, name and stroke swatch; the screen's other
-   keys and Afe's sit behind the "Key" disclosure. */
+   keys and Afe's sit behind the "Key" disclosure. It never wraps: when the tools do
+   not fit, their row scrolls sideways and "Key" stays in place.
+   The glass is painted by ::before, not by .legend itself: an element with a
+   backdrop-filter is the backdrop root of its descendants, so the Key popover inside
+   it could not blur what lies under it (the matrix head showed through). */
 .legend {
   position: sticky;
   top: calc(var(--sticky-top) + var(--space-3));
   z-index: 5;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: var(--space-2) var(--space-4);
   margin: 0 0 var(--space-5);
-  padding: var(--space-2) var(--space-2) var(--space-2) 0.875rem;
+  padding: var(--space-2) var(--space-2) var(--space-2) 14px;
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-lg);
   box-shadow:
@@ -1817,8 +1834,17 @@ legend {
     0 8px 24px -18px color-mix(in srgb, var(--text) 30%, transparent);
   font-size: var(--fs-xs);
 }
+.legend::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
 .legend-title {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: var(--space-2);
   color: var(--muted);
@@ -1835,11 +1861,18 @@ legend {
 }
 .legend-tools {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem;
+  flex-wrap: nowrap;
+  min-width: 0;
+  gap: 6px;
   list-style: none;
-  margin: 0;
-  padding: 0;
+  /* Room for the pills' hover ring inside the scrolling row, without adding height. */
+  margin: -3px;
+  padding: 3px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.legend-tools > * {
+  flex: none;
 }
 .lg {
   display: inline-flex;
@@ -1907,6 +1940,7 @@ legend {
 /* The screen's other keys open from the legend's "Key" button as an overlay. */
 .legend-key {
   position: relative;
+  flex: none;
   margin-left: auto;
 }
 .legend-key > .btn .icon {
@@ -1964,19 +1998,12 @@ legend {
 
 @media (max-width: 640px) {
   .legend {
-    flex-wrap: nowrap;
     gap: var(--space-2);
     padding: 6px 6px 6px var(--space-2);
     margin-bottom: var(--space-4);
   }
   .legend-title {
     display: none;
-  }
-  .legend-tools {
-    flex-wrap: nowrap;
-    min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
   }
   .lg {
     flex: none;
@@ -2144,7 +2171,8 @@ svg.tri {
   border-color: color-mix(in srgb, var(--warn) 55%, transparent);
   background: color-mix(in srgb, var(--warn-fill) 12%, var(--surface));
 }
-.gap-badge::before {
+.gap-badge::before,
+.env-flag {
   content: "";
   width: 0.75rem;
   height: 0.75rem;
@@ -2402,7 +2430,7 @@ a.alert-badge:hover {
   border-bottom: none;
 }
 .table th {
-  height: 2.75rem;
+  height: 44px;
   padding-top: var(--space-3);
   padding-bottom: var(--space-3);
   vertical-align: middle;
@@ -2684,10 +2712,26 @@ a.alert-badge:hover {
   right: 0;
   top: calc(100% + var(--space-2));
   z-index: 30;
-  width: min(36rem, calc(100vw - 2 * var(--space-4)));
+  width: min(576px, calc(100vw - 2 * var(--space-4)));
   padding: var(--space-5);
   border-radius: var(--radius-lg);
   text-align: left;
+}
+/* On phones the pill is not at the header's right edge, so the popover hangs from the
+   page header instead and spans its width: it always stays inside the viewport. */
+@media (max-width: 640px) {
+  .page-header:has(.gap-pop) {
+    position: relative;
+  }
+  .page-header .gap-pill-wrap {
+    position: static;
+  }
+  .page-header .gap-pop {
+    left: 0;
+    right: 0;
+    width: auto;
+    padding: var(--space-4);
+  }
 }
 .gap-pop .callout-gap {
   margin: 0;

@@ -11,6 +11,7 @@ import { ScopeNotice, useAccess } from "../access.tsx";
  * so the history panel can be linked to and the back button closes it.
  */
 import {
+  Fragment,
   useCallback,
   useEffect,
   useMemo,
@@ -45,7 +46,6 @@ import {
   CertaintyBadge,
   certaintyOf,
   EnvironmentChip,
-  GapFlagBadges,
   KindBadge,
   liveLabel,
   TimeAgo,
@@ -65,6 +65,10 @@ const LIVE_TYPE: Record<string, string> = {
   config: "",
   none: "",
 };
+
+/** Tool names in the matrix's second line: the mock-up's short forms (AFE-133). */
+const CELL_TOOL_LABEL: Record<string, string> = { ghactions: "Actions" };
+const cellToolLabel = (source: string) => CELL_TOOL_LABEL[source] ?? toolLabel(source);
 
 function windowDays(w: EnvironmentStateResponse["window"]): number {
   return Math.max(1, Math.round((Date.parse(w.to) - Date.parse(w.from)) / 86_400_000));
@@ -101,10 +105,18 @@ function CellButton({
           (id) => `event ${id.slice(0, 8)}`,
         )
       : null;
-  // Two lines (ADR 0022, D-0044): what is live and how sure Afe is; then since when,
-  // how it got there when that is not a plain deploy, and through which tool (its
-  // brand stroke is the cell's rail). The target, content age and evidence are read
-  // out to screen readers, shown on hover and in the history panel.
+  // Uncertainty flags are never hidden (AFE-24): a solid warn triangle that leads line 2,
+  // with the words in its tooltip, for screen readers and in the history panel.
+  const flags = [
+    cell.gap.evidenceInGap && "evidence in a gap",
+    cell.gap.possiblyStale && "possibly stale",
+    !cell.consistent && "targets differ",
+  ].filter((f): f is string => Boolean(f));
+  // Two lines (ADR 0022, D-0044): what is live and how sure Afe is; then the flag mark,
+  // since when, how it got there when that is not a plain deploy, and through which
+  // tool (its brand stroke is the cell's rail). Neither line wraps; the age and the
+  // tool's name are never cut off (the kind gives way first). The target, content age and evidence are read out to
+  // screen readers, shown on hover and in the history panel.
   return (
     <button
       type="button"
@@ -114,36 +126,36 @@ function CellButton({
       data-r={pos[0]}
       data-c={pos[1]}
       tabIndex={active ? 0 : -1}
-      title={[target, note].filter(Boolean).join("\n")}
+      title={[target, flags.join(", "), note].filter(Boolean).join("\n")}
       onFocus={onFocusPos}
       onClick={onOpen}
     >
       <span className="env-cell-what">
         <code title={label.title}>{label.text}</code>
         <CertaintyBadge attribution={cell.live.attribution} detail={evidence} />
-        <GapFlagBadges
-          evidenceInGap={cell.gap.evidenceInGap}
-          possiblyStale={cell.gap.possiblyStale}
-        />
-        {!cell.consistent && (
-          <span
-            className="badge env-inconsistent"
-            title="The targets of this cell do not run the same content"
-          >
-            targets differ
-          </span>
-        )}
       </span>
       <span className="env-cell-since">
-        <TimeAgo iso={cell.since} />
-        {p.kind !== "deploy" && (
-          <>
-            <span aria-hidden="true"> · </span>
-            <KindBadge kind={p.kind} />
-          </>
+        {flags.length > 0 && (
+          <span className="env-flag" title={flags.join(", ")}>
+            {flags.map((f, i) => (
+              <Fragment key={f}>
+                {i > 0 && <span className="sr-only">, </span>}
+                <span className="sr-only">{f}</span>
+              </Fragment>
+            ))}
+          </span>
         )}
-        <span aria-hidden="true"> · </span>
-        <span className="env-cell-tool">{toolLabel(p.source)}</span>
+        <TimeAgo iso={cell.since} short />
+        {p.kind !== "deploy" && (
+          <span className="env-cell-kind">
+            <span aria-hidden="true">· </span>
+            <KindBadge kind={p.kind} />
+          </span>
+        )}
+        <span aria-hidden="true">·</span>
+        <span className="env-cell-tool" title={toolLabel(p.source)}>
+          {cellToolLabel(p.source)}
+        </span>
       </span>
       <span className="env-sr">
         {LIVE_TYPE[label.type] && `${LIVE_TYPE[label.type]}. `}
@@ -228,7 +240,7 @@ function Matrix({
         ref={table}
         className="env-matrix"
         // Equal environment columns (fixed layout); scrolls sideways below this width.
-        style={{ minWidth: `${11 + cols.length * 11}rem` }}
+        style={{ minWidth: `${152 + cols.length * 182}px` }}
         role="grid"
         aria-labelledby="env-matrix-caption"
         aria-describedby="env-matrix-help"
@@ -367,12 +379,14 @@ function Legend({ freshness }: { freshness: ReactNode }) {
           </dd>
         </div>
         <div>
-          <dt>Gaps</dt>
+          <dt>Flags</dt>
           <dd>
+            <span className="env-flag" /> on a cell: hover it, or open the cell, for which.{" "}
             <span className="badge gap-badge">evidence in a gap</span> something this relies on
             happened while its tool was not observed;{" "}
             <span className="badge gap-badge">possibly stale</span> the tool cannot be observed
-            right now, so a later deployment may be missing.
+            right now, so a later deployment may be missing; <strong>targets differ</strong> the
+            cell&apos;s targets do not run the same content.
           </dd>
         </div>
       </dl>

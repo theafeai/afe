@@ -22,7 +22,6 @@
   color: var(--warn-text);
   border-color: var(--warn-border);
 }
-.badge.env-inconsistent,
 .badge.env-current {
   color: var(--accent);
   border-color: color-mix(in srgb, var(--accent) 35%, transparent);
@@ -120,7 +119,9 @@
 }
 
 /* The matrix: one glass panel (.glass-2), horizontal scroll with a sticky first
-   column, rows ruled by hairlines only. */
+   column, rows ruled by hairlines only. Column widths are set on the table (px, see
+   Matrix): 152px for services and 182px per environment, so five environments fit
+   at 1440. */
 .env-scroll {
   position: relative;
   overflow-x: auto;
@@ -150,12 +151,11 @@
   border-bottom: none;
 }
 .env-matrix thead th {
-  height: 3rem;
+  height: 48px;
   padding: 0 calc(var(--space-4) + var(--space-1));
   color: var(--muted);
   font-size: var(--fs-xs);
   font-weight: 500;
-  min-width: 11rem;
   white-space: nowrap;
 }
 .env-col-name {
@@ -166,18 +166,19 @@
 .env-row-name {
   font-weight: 600;
 }
+/* The sticky Service column is solid (the panel's own surface), with a hairline on
+   its right: cells scrolled under it are hidden, never shown faded through it. */
 .env-matrix .env-corner,
 .env-matrix .env-rowhead {
   position: sticky;
   left: 0;
   z-index: 1;
-  min-width: 9rem;
-  max-width: 13rem;
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  background: var(--surface);
+  box-shadow: inset -1px 0 0 var(--glass-border);
 }
 .env-matrix .env-corner {
   z-index: 2;
-  width: 11rem;
+  width: 152px;
 }
 .env-rowhead {
   padding: var(--space-4) calc(var(--space-4) + var(--space-1));
@@ -213,10 +214,9 @@
   align-content: center;
   gap: var(--space-1);
   width: calc(100% - 2 * var(--space-1));
-  min-height: 4rem;
+  min-height: 64px;
   margin: var(--space-1);
-  padding: calc(var(--space-3) + 2px) var(--space-3) calc(var(--space-3) + 2px)
-    calc(var(--space-5) - 2px);
+  padding: var(--space-3) var(--space-2) var(--space-3) 18px;
   border: 1.5px solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -245,18 +245,35 @@
 }
 .env-cell-what {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: var(--space-1) var(--space-2);
+  gap: var(--space-1);
+  min-width: 0;
+  white-space: nowrap;
 }
 .env-cell-what code {
+  flex: none;
   font-size: var(--fs-md);
   font-weight: 550;
   color: var(--text);
 }
 .env-cell-what .badge {
-  height: 1.25rem;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  gap: var(--space-1);
+  height: 20px;
+  padding-right: 0;
   font-size: var(--fs-xs);
+}
+/* The flag mark: the gap badge's solid warn triangle on its own (shape from styles.css). */
+.env-flag {
+  display: inline-block;
+  vertical-align: -1px;
+}
+.env-cell-since .env-flag {
+  flex: none;
+  margin-right: 2px;
 }
 .env-cell-since {
   display: flex;
@@ -268,16 +285,25 @@
   color: var(--muted);
   font-size: var(--fs-sm);
 }
+/* The kind gives way first; the age and the tool's name are never cut off. */
+.env-cell-since time {
+  flex: none;
+}
+.env-cell-kind {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .env-cell-since .badge.kind {
+  display: inline;
   height: auto;
   padding: 0;
   border: 0;
   font-size: var(--fs-sm);
 }
 .env-cell-tool {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: none;
   color: var(--t-text, var(--text-2));
   font-weight: 550;
 }
@@ -390,13 +416,12 @@
 
 @media (max-width: 640px) {
   .env-matrix thead th {
-    min-width: 11rem;
     padding: 0 var(--space-3);
   }
-  .env-matrix .env-corner,
+  .env-matrix .env-corner {
+    width: 112px;
+  }
   .env-matrix .env-rowhead {
-    min-width: 6.5rem;
-    max-width: 8rem;
     padding: var(--space-3);
   }
 }
