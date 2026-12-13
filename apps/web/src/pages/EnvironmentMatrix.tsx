@@ -18,6 +18,7 @@ import {
   useState,
   type KeyboardEvent,
   type MutableRefObject,
+  type ReactNode,
 } from "react";
 import { api } from "../api/client.ts";
 import { icons } from "../icons.tsx";
@@ -90,62 +91,70 @@ function CellButton({
   const evidence = p.commits[0]?.via ?? p.notes[0];
   const uncertain = certainty.level === "ambiguous" || certainty.level === "unknown";
   const others = cell.targets.length - 1 + cell.targetsOmitted;
+  const target = `${toolLabel(p.source)} · ${p.label}${
+    others > 0 ? ` · +${others} more target${others > 1 ? "s" : ""}` : ""
+  }`;
+  const note =
+    uncertain && evidence
+      ? evidence.replace(
+          /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi,
+          (id) => `event ${id.slice(0, 8)}`,
+        )
+      : null;
+  // Two lines (ADR 0022, D-0044): what is live and how sure Afe is; then since when,
+  // how it got there when that is not a plain deploy, and through which tool (its
+  // brand stroke is the cell's rail). The target, content age and evidence are read
+  // out to screen readers, shown on hover and in the history panel.
   return (
     <button
       type="button"
       ref={setRef}
-      className={`env-cell env-cell-${certainty.level}${cell.gap.flagged ? " env-cell-gap" : ""}`}
+      className={`env-cell env-cell-${certainty.level}${cell.gap.flagged ? " env-cell-gap" : ""} t-${p.source}`}
+      data-tool={p.source}
       data-r={pos[0]}
       data-c={pos[1]}
       tabIndex={active ? 0 : -1}
+      title={[target, note].filter(Boolean).join("\n")}
       onFocus={onFocusPos}
       onClick={onOpen}
     >
       <span className="env-cell-what">
-        <code title={label.title}>{label.text}</code>{" "}
-        {LIVE_TYPE[label.type] && <span className="muted small">{LIVE_TYPE[label.type]}</span>}
-      </span>
-      <span className="env-cell-badges">
+        <code title={label.title}>{label.text}</code>
         <CertaintyBadge attribution={cell.live.attribution} detail={evidence} />
-        <KindBadge kind={p.kind} />
-      </span>
-      <span className="env-cell-since small">
-        since <TimeAgo iso={cell.since} />
-        {cell.contentSince !== cell.since && (
-          <span className="muted" title={formatDateTime(cell.contentSince)}>
-            {" "}
-            (same content since <TimeAgo iso={cell.contentSince} />)
+        <GapFlagBadges
+          evidenceInGap={cell.gap.evidenceInGap}
+          possiblyStale={cell.gap.possiblyStale}
+        />
+        {!cell.consistent && (
+          <span
+            className="badge env-inconsistent"
+            title="The targets of this cell do not run the same content"
+          >
+            targets differ
           </span>
         )}
       </span>
-      <span className="env-cell-target small muted">
-        {toolLabel(p.source)} · {p.label}
-        {others > 0 && ` · +${others} more target${others > 1 ? "s" : ""}`}
+      <span className="env-cell-since">
+        <TimeAgo iso={cell.since} />
+        {p.kind !== "deploy" && (
+          <>
+            <span aria-hidden="true"> · </span>
+            <KindBadge kind={p.kind} />
+          </>
+        )}
+        <span aria-hidden="true"> · </span>
+        <span className="env-cell-tool">{toolLabel(p.source)}</span>
       </span>
-      {(cell.gap.flagged || !cell.consistent) && (
-        <span className="env-cell-flags">
-          <GapFlagBadges
-            evidenceInGap={cell.gap.evidenceInGap}
-            possiblyStale={cell.gap.possiblyStale}
-          />
-          {!cell.consistent && (
-            <span
-              className="badge env-inconsistent"
-              title="The targets of this cell do not run the same content"
-            >
-              targets differ
-            </span>
-          )}
-        </span>
-      )}
-      {uncertain && evidence && (
-        <span className="env-cell-note small">
-          {evidence.replace(
-            /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi,
-            (id) => `event ${id.slice(0, 8)}`,
-          )}
-        </span>
-      )}
+      <span className="env-sr">
+        {LIVE_TYPE[label.type] && `${LIVE_TYPE[label.type]}. `}
+        {cell.contentSince !== cell.since && (
+          <>
+            Same content since <TimeAgo iso={cell.contentSince} />.{" "}
+          </>
+        )}
+        <span className="env-cell-target">{target}</span>
+        {note && <span className="env-cell-note"> · {note}</span>}
+      </span>
     </button>
   );
 }
@@ -214,10 +223,12 @@ function Matrix({
   };
 
   return (
-    <div className="env-scroll">
+    <div className="env-scroll glass-2">
       <table
         ref={table}
         className="env-matrix"
+        // Equal environment columns (fixed layout); scrolls sideways below this width.
+        style={{ minWidth: `${11 + cols.length * 11}rem` }}
         role="grid"
         aria-labelledby="env-matrix-caption"
         aria-describedby="env-matrix-help"
@@ -317,11 +328,15 @@ function Matrix({
   );
 }
 
-function Legend() {
+function Legend({ freshness }: { freshness: ReactNode }) {
   return (
     <details className="env-legend small">
       <summary>How to read this</summary>
-      <dl className="kv">
+      <dl className="kv glass-2">
+        <div>
+          <dt>This view</dt>
+          <dd>{freshness}</dd>
+        </div>
         <div>
           <dt>What is live</dt>
           <dd>
@@ -490,12 +505,23 @@ export function EnvironmentMatrix() {
       <header className="page-header">
         <div>
           <h1>Environments</h1>
-          <p className="lede">
-            What is live where, since when, how it got there, and how sure Afe is.
-          </p>
+          <p className="lede">What is live where, since when, and how sure Afe is.</p>
         </div>
-        <div className="toolbar">
-          {data && state.loading && <span className="muted small">Refreshing…</span>}
+        <div className="toolbar env-head-side">
+          {data && (
+            <span className="env-meta" aria-live="polite">
+              {state.loading ? (
+                "Refreshing…"
+              ) : (
+                <>
+                  Updated <TimeAgo iso={data.window.computedAt} />
+                  {data.services.length > 0 &&
+                    ` · ${data.services.length} ${data.services.length === 1 ? "service" : "services"}`}
+                </>
+              )}
+            </span>
+          )}
+          {connections.data && <GapBanners connections={connections.data.connections} compact />}
           <button type="button" className="btn" onClick={reload} disabled={state.loading}>
             Refresh
           </button>
@@ -503,8 +529,6 @@ export function EnvironmentMatrix() {
       </header>
       <ToolLegend sources={connections.data?.connections.map((c) => c.source) ?? []} />
       <ScopeNotice />
-
-      {connections.data && <GapBanners connections={connections.data.connections} />}
 
       {!data && state.loading ? (
         <Loading label="Loading environments…" />
@@ -515,12 +539,6 @@ export function EnvironmentMatrix() {
           {state.error && (
             <ErrorBox error={state.error} onRetry={reload} title="Could not refresh" />
           )}
-          <p className="small muted env-freshness">
-            Reflects events up to <span className="env-seq">#{data.window.asOfSeq}</span>, computed{" "}
-            <TimeAgo iso={data.window.computedAt} /> from the last {windowDays(data.window)} days (
-            {data.window.events} events since{" "}
-            <time dateTime={data.window.from}>{formatDateTime(data.window.from)}</time>).
-          </p>
           {data.window.stale && (
             <p className="callout callout-gap small" role="status">
               <strong>Not up to date:</strong> newer events have arrived that this view does not
@@ -544,22 +562,6 @@ export function EnvironmentMatrix() {
                   and one column per environment.
                 </p>
               )}
-              <ul className="inline-list small env-summary" aria-label="Summary">
-                <li>
-                  <strong>{data.cells.length}</strong> live placements
-                </li>
-                <li>
-                  <strong>{counts.uncertain}</strong> weak, ambiguous or unknown
-                </li>
-                <li>
-                  <strong>{counts.gaps}</strong> flagged by observation gaps
-                </li>
-                {counts.unmapped > 0 && (
-                  <li>
-                    <strong>{counts.unmapped}</strong> unmapped
-                  </li>
-                )}
-              </ul>
               <div className={`env-layout${selected ? " env-layout-open" : ""}`}>
                 <Matrix
                   data={data}
@@ -581,7 +583,34 @@ export function EnvironmentMatrix() {
                   />
                 )}
               </div>
-              <Legend />
+              <Legend
+                freshness={
+                  <>
+                    <p>
+                      Reflects events up to <span className="env-seq">#{data.window.asOfSeq}</span>,
+                      computed <TimeAgo iso={data.window.computedAt} /> from the last{" "}
+                      {windowDays(data.window)} days ({data.window.events} events since{" "}
+                      <time dateTime={data.window.from}>{formatDateTime(data.window.from)}</time>).
+                    </p>
+                    <ul className="inline-list env-summary" aria-label="Summary">
+                      <li>
+                        <strong>{data.cells.length}</strong> live placements
+                      </li>
+                      <li>
+                        <strong>{counts.uncertain}</strong> weak, ambiguous or unknown
+                      </li>
+                      <li>
+                        <strong>{counts.gaps}</strong> flagged by observation gaps
+                      </li>
+                      {counts.unmapped > 0 && (
+                        <li>
+                          <strong>{counts.unmapped}</strong> unmapped
+                        </li>
+                      )}
+                    </ul>
+                  </>
+                }
+              />
             </>
           )}
         </>

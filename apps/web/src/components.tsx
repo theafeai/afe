@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { ApiError, api } from "./api/client.ts";
 import type { ConnectionWithHealth, HealthState, ObservationMethod } from "./api/types.ts";
 import { formatDateTime, formatRelative, humanize } from "./format.ts";
@@ -260,15 +269,70 @@ export function ToolLegend({
           );
         })}
       </ul>
-      <span className="legend-sep" aria-hidden="true" />
-      <span className="legend-keys">
-        {keys}
-        <span>
-          <i className="key-sp" aria-hidden="true" />
-          Afe: all tools, live, selected
-        </span>
-      </span>
+      <LegendKey keys={keys} />
     </section>
+  );
+}
+
+/**
+ * Closes an open popover on Escape (returning focus to its trigger) and on a click
+ * outside `wrap`.
+ */
+export function useDismiss(
+  open: boolean,
+  close: () => void,
+  wrap: RefObject<HTMLElement | null>,
+  trigger: RefObject<HTMLElement | null>,
+) {
+  useEffect(() => {
+    if (!open) return;
+    const onPointer = (e: MouseEvent) => {
+      if (!wrap.current?.contains(e.target as Node)) close();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      close();
+      trigger.current?.focus();
+    };
+    document.addEventListener("mousedown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open, close, wrap, trigger]);
+}
+
+/** The legend's "Key" disclosure (ADR 0022): the screen's other keys and Afe's. */
+function LegendKey({ keys }: { keys?: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const id = useId();
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(open, close, wrap, trigger);
+  return (
+    <div className="legend-key" ref={wrap}>
+      <button
+        type="button"
+        ref={trigger}
+        className="btn btn-sm"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((o) => !o)}
+      >
+        Key {icons.chevronDown}
+      </button>
+      <div className="legend-pop" id={id} role="group" aria-label="Key" hidden={!open}>
+        <div className="legend-keys">
+          {keys}
+          <span>
+            <i className="key-sp" aria-hidden="true" />
+            Afe: all tools, live, selected
+          </span>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -470,9 +534,21 @@ export function gapReason(reason: string | null | undefined): string {
  * One panel for connections that currently cannot be observed: a single gap
  * reads as a sentence, several as a compact list. Never hidden.
  */
-export function GapBanners({ connections }: { connections: ConnectionWithHealth[] }) {
+/**
+ * Open observation gaps. By default a panel under the page header; `compact` (ADR 0022,
+ * the Environments header) shows one "N gaps" status pill that opens the same panel
+ * as an overlay.
+ */
+export function GapBanners({
+  connections,
+  compact = false,
+}: {
+  connections: ConnectionWithHealth[];
+  compact?: boolean;
+}) {
   const open = connections.filter((c) => c.health.openGap);
   if (open.length === 0) return null;
+  if (compact) return <GapPill connections={connections} count={open.length} />;
   const since = (c: ConnectionWithHealth) => (
     <time dateTime={c.health.openGap!.startedAt} title={c.health.openGap!.startedAt}>
       {formatDateTime(c.health.openGap!.startedAt)}
@@ -524,6 +600,36 @@ export function GapBanners({ connections }: { connections: ConnectionWithHealth[
         </ul>
       </div>
     </section>
+  );
+}
+
+function GapPill({ connections, count }: { connections: ConnectionWithHealth[]; count: number }) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const id = useId();
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(open, close, wrap, trigger);
+  const word = `${count} ${count === 1 ? "gap" : "gaps"}`;
+  return (
+    <div className="gap-pill-wrap" ref={wrap}>
+      <button
+        type="button"
+        ref={trigger}
+        className="btn btn-sm gap-pill"
+        aria-expanded={open}
+        aria-controls={id}
+        aria-label={`${count} open observation ${count === 1 ? "gap" : "gaps"}`}
+        onClick={() => setOpen((o) => !o)}
+      >
+        {statusGlyphs.triangle}
+        <span className="gap-pill-word">{word}</span>
+        {icons.chevronDown}
+      </button>
+      <div className="gap-pop" id={id} hidden={!open}>
+        <GapBanners connections={connections} />
+      </div>
+    </div>
   );
 }
 

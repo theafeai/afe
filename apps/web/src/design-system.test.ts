@@ -1,5 +1,5 @@
 /**
- * Design-system guard (ADR 0009, ADR 0021, docs/design-system.md). Static checks
+ * Design-system guard (ADR 0009, ADR 0021, ADR 0022, docs/design-system.md). Static checks
  * over the web UI sources so new features use the shared tokens and classes
  * instead of drifting, and so each colour keeps its job: tools their brand
  * colours, status its solid shapes, Afe its spectrum. A failure names the rule in
@@ -33,7 +33,6 @@ const SEMANTIC_HOOKS: Record<string, string> = {
   "gap-head": "first line of the gap panel; styled by .gap-banners",
   "gap-icon": "glyph inside a gap row; styled by .row-gap",
   "gap-cell": "observation-gap table cell; content only",
-  "env-cell-since": "line inside a matrix cell; styled by .env-cell > span",
   "where-env": "label inside a .where row",
   "journey-diagram-wrap": "wrapper around the journey diagram",
   arrow: "SVG marker group; styled through arrow-<confidence>",
@@ -67,17 +66,17 @@ const INLINE_STYLE_KEYS = new Set([
 const COLOUR_LITERAL_FILES = new Set<string>();
 
 /**
- * ADR 0021 decision 5: the selectors that may read Afe's spectrum (--sp-*,
- * --spectrum, --aurora and any token built from them), grouped by the spectrum's
- * five jobs. Every selector of a rule that reads the spectrum must contain one of
- * these. Adding a selector here is a design decision: record it in ADR 0021.
+ * ADR 0021 decision 5, as calmed by ADR 0022: the selectors that may read Afe's
+ * spectrum (--sp-*, --spectrum, --spectrum-mark, --aurora and any token built from
+ * them), grouped by the spectrum's five jobs. Every selector of a rule that reads the
+ * spectrum must contain one of these. Adding a selector here is a design decision:
+ * record it in an ADR.
  */
 const SPECTRUM_SELECTORS: Record<string, string[]> = {
-  "Afe itself (brand, aurora, title accent, active nav)": [
+  "Afe itself (the mark, the ambient field, the active-nav rail)": [
     ".brand-dot",
-    "main::before",
-    ".h-acc",
-    ".page-header h1",
+    ".afe-tile",
+    "body::before",
     '[aria-current="page"]',
   ],
   "selection and focus": [
@@ -151,7 +150,9 @@ function rootBlock(css: string, from = 0): string {
 
 function tokenMap(block: string): Map<string, string> {
   const m = new Map<string, string>();
-  for (const d of block.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) m.set(d[1]!, d[2]!.trim());
+  // Whitespace is layout, not value: prettier wraps long values by nesting depth.
+  for (const d of block.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g))
+    m.set(d[1]!, d[2]!.trim().replace(/\s+/g, " "));
   return m;
 }
 
@@ -347,7 +348,11 @@ describe(`design system (${DOC})`, () => {
     }
     const rgba = /^rgba?\(([^)]+)\)$/.exec(v);
     if (rgba) {
-      const [r, g, b, a = 1] = rgba[1]!.split(",").map((x) => Number(x.trim()));
+      // rgba(r, g, b, a) or rgb(r g b / a)
+      const [r, g, b, a = 1] = rgba[1]!
+        .split(/[\s,/]+/)
+        .filter(Boolean)
+        .map((x) => Number(x));
       return [r!, g!, b!, a];
     }
     const mix =
@@ -431,7 +436,7 @@ describe(`design system (${DOC})`, () => {
     }
   });
 
-  it("rule 9: --muted text keeps 4.5:1 on the densest point of the page aurora", () => {
+  it("rule 9: --muted text keeps 4.5:1 on the densest point of the ambient field", () => {
     const failures: string[] = [];
     for (const [name, theme] of THEMES) {
       const a = percent(theme, "var(--aurora)");
@@ -444,6 +449,136 @@ describe(`design system (${DOC})`, () => {
       }
     }
     expect(failures, `Lower --aurora (${DOC}, rule 9)`).toEqual([]);
+  });
+
+  describe("rule 9: text keeps 4.5:1 on every glass tier over the ambient field (ADR 0022)", () => {
+    const TEXT = [
+      "--text",
+      "--text-2",
+      "--muted",
+      "--ok-text",
+      "--warn-text",
+      "--bad-text",
+      ...TOOLS.map((t) => `--${t}-text`),
+    ];
+    const TIERS = ["--glass-1", "--glass-2", "--glass-3"];
+    const MIN_FILL = { light: 0.72, dark: 0.68 };
+    for (const [name, theme] of THEMES) {
+      it(`${name} theme`, () => {
+        const failures: string[] = [];
+        for (const tier of TIERS) {
+          const fill = colour(theme, tier)[3];
+          if (fill < MIN_FILL[name])
+            failures.push(`${tier} fill ${fill} is below ${MIN_FILL[name]} (too clear to read on)`);
+        }
+        const a = percent(theme, "var(--aurora)");
+        const bg = colour(theme, "--bg");
+        const text = colour(theme, "--text");
+        for (const sp of ["--sp-1", "--sp-2", "--sp-3", "--sp-4"]) {
+          const c = colour(theme, sp);
+          // (a) the field at its densest; (b) content scrolling under chrome, which the
+          // blur averages to roughly 15% text over the field.
+          const field = over([c[0], c[1], c[2], a], bg);
+          const busy = over([text[0], text[1], text[2], 0.15], field);
+          for (const [where, backdrop] of [
+            ["field", field],
+            ["busy", busy],
+          ] as const)
+            for (const tier of TIERS) {
+              const glass = over(colour(theme, tier), backdrop);
+              for (const fg of TEXT) {
+                const r = ratio(over(colour(theme, fg), glass), glass);
+                if (r < 4.5)
+                  failures.push(`${fg} on ${tier} over ${sp} (${where}): ${r.toFixed(2)}:1`);
+              }
+            }
+        }
+        expect(failures, `Raise the glass fill or darken the text (${DOC}, rule 9)`).toEqual([]);
+      });
+    }
+  });
+
+  it("glass: blur only through --glass-blur-*, with every fallback in place (ADR 0022)", () => {
+    const failures: string[] = [];
+    // 1. Blur is a token, and only the shared tiers in styles.css blur.
+    failures.push(
+      ...violations(
+        (f, text) =>
+          [
+            ...stripComments(text)
+              .replace(/@supports[^{]*\{/g, "{")
+              .matchAll(/backdrop-filter\s*:\s*([^;]+);/g),
+          ]
+            .map((m) => m[1]!.trim())
+            .filter(
+              (v) =>
+                !/^(?:var\(--glass-blur-[123]\)|none)$/.test(v) || (f !== STYLES && v !== "none"),
+            )
+            .map((v) => `backdrop-filter: ${v} (use a glass tier from styles.css)`),
+        CSS,
+      ),
+    );
+    // 2. Every rule that blurs is switched off for reduced transparency and painted in
+    //    system colours under forced colours.
+    const atBlocks = (prelude: RegExp) =>
+      [...stylesCss.matchAll(new RegExp(prelude.source + "\\s*\\{", "g"))].map((m) => {
+        let depth = 0;
+        for (let j = m.index + m[0].length - 1; j < stylesCss.length; j++) {
+          if (stylesCss[j] === "{") depth++;
+          else if (stylesCss[j] === "}" && --depth === 0)
+            return stylesCss.slice(m.index + m[0].length, j);
+        }
+        return "";
+      });
+    const selectorsWith = (bodies: string[], decl: RegExp) =>
+      new Set(
+        bodies.flatMap((b) =>
+          [...b.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+            .filter((m) => decl.test(m[2]!))
+            .flatMap((m) => m[1]!.split(",").map((x) => x.trim().replace(/\s+/g, " "))),
+        ),
+      );
+    const reduced = atBlocks(/@media \(prefers-reduced-transparency: reduce\)/);
+    const forced = atBlocks(/@media \(forced-colors: active\)/);
+    const noBlur = selectorsWith(reduced, /backdrop-filter\s*:\s*none/);
+    const canvas = selectorsWith(forced, /background\s*:\s*Canvas/);
+    for (const r of cssRules(stylesCss).filter((r) => /backdrop-filter\s*:\s*var\(/.test(r.body)))
+      for (const sel of r.selectors) {
+        if (!noBlur.has(sel)) failures.push(`${sel}: no prefers-reduced-transparency fallback`);
+        if (!canvas.has(sel)) failures.push(`${sel}: no forced-colors fallback`);
+      }
+    // 3. The token fallbacks turn every tier solid.
+    const solid = (bodies: string[], tiers: string[]) =>
+      tiers.filter(
+        (t) => !bodies.some((b) => new RegExp(`${t}\\s*:\\s*var\\(--surface\\)`).test(b)),
+      );
+    const noFilter = atBlocks(
+      /@supports not \(\(backdrop-filter: blur\(1px\)\) or \(-webkit-backdrop-filter: blur\(1px\)\)\)/,
+    );
+    const contrast = atBlocks(/@media \(prefers-contrast: more\)/);
+    const ALL = ["--glass-1", "--glass-2", "--glass-3"];
+    for (const t of solid(noFilter, ALL)) failures.push(`${t}: not solid without backdrop-filter`);
+    for (const t of solid(reduced, ALL)) failures.push(`${t}: not solid for reduced transparency`);
+    for (const t of solid(contrast, ["--glass-1", "--glass-2"]))
+      failures.push(`${t}: not solid for more contrast`);
+    expect(failures, `Glass needs its fallbacks (${DOC}, Glass)`).toEqual([]);
+  });
+
+  it("motion: nothing in the spectrum moves except the live indicators (ADR 0022)", () => {
+    const spectral = /var\(--(?:sp-\d|spectrum|spectrum-mark|aurora)\)/;
+    const found = violations(
+      (_f, text) => [
+        ...cssRules(text)
+          .filter((r) => spectral.test(r.body) && /animation\s*:/.test(r.body))
+          .flatMap((r) => r.selectors)
+          .filter((sel) => !/\.(?:pulse|spin)\b/.test(sel)),
+        ...[...stripComments(text).matchAll(/@keyframes\s+(drift[\w-]*)/g)].map(
+          (m) => `@keyframes ${m[1]}`,
+        ),
+      ],
+      CSS,
+    );
+    expect(found, `Only .pulse and .spin animate the spectrum (${DOC}, Motion)`).toEqual([]);
   });
 
   it("rule 10: every tool has stroke, text and tile tokens in both themes and a .t- class", () => {

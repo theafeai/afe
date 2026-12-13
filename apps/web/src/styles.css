@@ -1,5 +1,6 @@
 /*
- * Afe design tokens. Direction "Spectrum" (ADR 0021), on the Ink base (ADR 0015).
+ * Afe design tokens. Direction "Spectrum, calm" (ADR 0022, refining ADR 0021), on the Ink
+ * base (ADR 0015): a quiet cool spectrum, liquid-glass surfaces and generous space.
  * A calm neutral base where colour has jobs, and only these:
  *
  * - Tools: each tool's own brand colour, from its logo. Three tokens per tool and
@@ -11,14 +12,20 @@
  * - Status: --ok, --warn, --bad (strokes, >= 3:1) and their -text values (>= 4.5:1),
  *   always a solid shape plus a word (StatusMark). --warn-fill is the bright yellow
  *   for warn tints, hatches and glows only.
- * - Afe's spectrum (--sp-1..4, --spectrum): five jobs only. Afe itself (brand dot,
- *   page aurora, title accent, active nav), focus and selection, live, Afe's
- *   inferences, and all-tools summaries. design-system.test.ts holds the exact
- *   selectors allowed to read it. Anything multi-hue is Afe's; anything single-hue
- *   is a tool or a status.
+ * - Afe's spectrum (--sp-1..4, --spectrum): five jobs only. Afe itself (brand mark,
+ *   ambient field, the static active-nav rail), focus and selection, live, Afe's
+ *   inferences, and all-tools summaries. --spectrum is three cool stops; the full
+ *   four-stop iris (--spectrum-mark) is for the Afe mark only. Nothing in it moves
+ *   except the live indicators. design-system.test.ts holds the exact selectors
+ *   allowed to read it. Anything multi-hue is Afe's; anything single-hue is a tool
+ *   or a status.
+ * - Glass (ADR 0022): three tiers, --glass-1 chrome (sidebar, legend, toolbars),
+ *   --glass-2 panels (cards, matrix, tables) and --glass-3 overlays (dialogs, menus,
+ *   side panels, toasts), plus --glass-inset for chips inside glass. Blur only through
+ *   --glass-blur-*; every tier falls back to a solid surface (see "Glass fallbacks").
  * - Buttons, links and navigation stay ink (--accent*, --ink).
  *
- * Alpha knobs: --tint (tints), --glow-a (glows), --aurora (page wash).
+ * Alpha knobs: --tint (tints), --glow-a (glows), --aurora (the ambient field).
  *
  * Themes: light values on :root; dark values in two identical blocks, one for the
  * OS setting and one for the in-app choice (data-theme on <html>, see theme.ts).
@@ -31,8 +38,8 @@
   scrollbar-gutter: stable;
 
   /* Neutrals: cool greys */
-  --bg: #f6f7f9;
-  --sidebar: #ffffff;
+  --bg: #eef1f5;
+  --sidebar: var(--glass-1);
   --surface: #ffffff;
   --surface-2: #f1f3f6;
   --surface-3: #e7eaef;
@@ -40,7 +47,7 @@
   --border-strong: #cdd2da;
   --text: #0d1117;
   --text-2: #4a5262;
-  --muted: #626b7a;
+  --muted: #5f6878;
 
   /* Ink: buttons, links, navigation, the focus outline */
   --ink: #0d1117;
@@ -90,19 +97,44 @@
   --terraform-text: #844fba;
   --terraform-tile: #f1eaf9;
 
-  /* Afe's spectrum (ADR 0021 decision 5): the same in both themes */
-  --sp-1: #e14bd2;
-  --sp-2: #7b61ff;
-  --sp-3: #3a8dff;
-  --sp-4: #1fc8e3;
-  --spectrum: linear-gradient(100deg, var(--sp-1), var(--sp-2) 35%, var(--sp-3) 66%, var(--sp-4));
+  /* Afe's spectrum (ADR 0022): the same in both themes. Three cool stops for every
+     job; the four-stop iris (with the soft orchid --sp-1) only on the Afe mark. */
+  --sp-1: #b46cf2;
+  --sp-2: #7c6cf6;
+  --sp-3: #4f8cf7;
+  --sp-4: #44c2e0;
+  --spectrum: linear-gradient(115deg, var(--sp-2), var(--sp-3) 55%, var(--sp-4));
+  --spectrum-mark: linear-gradient(
+    135deg,
+    var(--sp-1),
+    var(--sp-2) 40%,
+    var(--sp-3) 70%,
+    var(--sp-4)
+  );
 
   --on-spectrum: #ffffff; /* the "a" on the Afe tile */
 
-  /* Alpha knobs: the only alphas for tints, glows and the page aurora */
+  /* Alpha knobs: the only alphas for tints, glows and the ambient field */
   --tint: 7%;
-  --glow-a: 26%;
-  --aurora: 9%;
+  --glow-a: 16%;
+  --aurora: 6%;
+
+  /* Liquid glass (ADR 0022): fills, blur, hairline, specular edge, layered shadow */
+  --glass-1: rgba(255, 255, 255, 0.72);
+  --glass-2: rgba(255, 255, 255, 0.76);
+  --glass-3: rgba(255, 255, 255, 0.88);
+  --glass-inset: rgba(255, 255, 255, 0.55);
+  --glass-blur-1: blur(24px) saturate(180%);
+  --glass-blur-2: blur(20px) saturate(160%);
+  --glass-blur-3: blur(32px) saturate(180%);
+  --glass-border: rgba(13, 17, 23, 0.08);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+  --glass-shadow:
+    0 1px 1px rgba(13, 17, 23, 0.04), 0 10px 30px -12px rgba(13, 17, 23, 0.12),
+    0 30px 60px -30px rgba(13, 17, 23, 0.14);
+  --glass-shadow-lift: 0 2px 4px rgba(13, 17, 23, 0.05), 0 24px 60px -20px rgba(13, 17, 23, 0.22);
+  --glass-pill: rgba(255, 255, 255, 0.9); /* the active nav pill and pressed segments */
+  --shadow-ink: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 6px 18px -8px rgba(13, 17, 23, 0.45);
 
   /* Type */
   --font:
@@ -129,21 +161,26 @@
   --space-5: 1.5rem;
   --space-6: 2rem;
   --space-7: 3rem;
-  --radius-sm: 8px;
-  --radius: 12px;
-  --radius-lg: 16px;
+  --space-8: 4rem;
+  --space-9: 6rem;
+  --radius-sm: 10px;
+  --radius: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
   --radius-pill: 999px;
-  --control-h: 2.25rem;
+  --control-h: 2.5rem;
+  --row-h: 3.25rem;
   --shadow-xs: 0 0 0 0 transparent;
   --shadow-sm: 0 1px 2px rgba(13, 17, 23, 0.05), 0 4px 12px rgba(13, 17, 23, 0.06);
   --shadow-md: 0 12px 32px -12px rgba(13, 17, 23, 0.18), 0 2px 6px rgba(13, 17, 23, 0.06);
-  --sheen: transparent;
+  --sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 40%);
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --dur: 120ms;
 
   /* Layout */
   --dialog-w: 560px;
-  --sidebar-w: 248px;
+  --sidebar-w: 264px;
+  --content-w: 1200px;
   --topbar-h: 0px;
   --sticky-top: 0px;
 
@@ -159,9 +196,9 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: #0a0c10;
-    --sidebar: #12151b;
-    --surface: #12151b;
+    --bg: #08090c;
+    --sidebar: var(--glass-1);
+    --surface: #141820;
     --surface-2: #181c24;
     --surface-3: #20252f;
     --border: #232833;
@@ -199,8 +236,21 @@
     --terraform-tile: #231b30;
 
     --tint: 10%;
-    --glow-a: 40%;
-    --aurora: 17%;
+    --glow-a: 24%;
+    --aurora: 11%;
+
+    --glass-1: rgba(20, 24, 32, 0.68);
+    --glass-2: rgba(20, 24, 32, 0.72);
+    --glass-3: rgba(24, 28, 37, 0.86);
+    --glass-inset: rgba(255, 255, 255, 0.05);
+    --glass-border: rgba(255, 255, 255, 0.09);
+    --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+    --glass-shadow:
+      0 1px 1px rgba(0, 0, 0, 0.4), 0 12px 32px -12px rgba(0, 0, 0, 0.55),
+      0 30px 60px -30px rgba(0, 0, 0, 0.6);
+    --glass-shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.5), 0 28px 64px -20px rgba(0, 0, 0, 0.7);
+    --glass-pill: rgba(255, 255, 255, 0.07);
+    --sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0) 40%);
 
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5), 0 4px 12px rgba(0, 0, 0, 0.35);
     --shadow-md: 0 16px 40px -12px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.4);
@@ -208,9 +258,9 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0a0c10;
-  --sidebar: #12151b;
-  --surface: #12151b;
+  --bg: #08090c;
+  --sidebar: var(--glass-1);
+  --surface: #141820;
   --surface-2: #181c24;
   --surface-3: #20252f;
   --border: #232833;
@@ -248,11 +298,51 @@
   --terraform-tile: #231b30;
 
   --tint: 10%;
-  --glow-a: 40%;
-  --aurora: 17%;
+  --glow-a: 24%;
+  --aurora: 11%;
+
+  --glass-1: rgba(20, 24, 32, 0.68);
+  --glass-2: rgba(20, 24, 32, 0.72);
+  --glass-3: rgba(24, 28, 37, 0.86);
+  --glass-inset: rgba(255, 255, 255, 0.05);
+  --glass-border: rgba(255, 255, 255, 0.09);
+  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+  --glass-shadow:
+    0 1px 1px rgba(0, 0, 0, 0.4), 0 12px 32px -12px rgba(0, 0, 0, 0.55),
+    0 30px 60px -30px rgba(0, 0, 0, 0.6);
+  --glass-shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.5), 0 28px 64px -20px rgba(0, 0, 0, 0.7);
+  --glass-pill: rgba(255, 255, 255, 0.07);
+  --sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0) 40%);
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5), 0 4px 12px rgba(0, 0, 0, 0.35);
   --shadow-md: 0 16px 40px -12px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+/* Glass fallbacks (ADR 0022): wherever blur is missing or unwanted, every tier becomes
+   the solid Ink surface, so text never depends on what is behind it. The rules that
+   switch the blur itself off are with the glass tiers under "Base". */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --glass-1: var(--surface);
+    --glass-2: var(--surface);
+    --glass-3: var(--surface);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-1: var(--surface);
+    --glass-2: var(--surface);
+    --glass-3: var(--surface);
+    --glass-inset: var(--surface-2);
+    --aurora: 0%;
+  }
+}
+@media (prefers-contrast: more) {
+  :root {
+    --glass-border: var(--border-strong);
+    --glass-1: var(--surface);
+    --glass-2: var(--surface);
+  }
 }
 
 /* Tools: each .t-<tool> sets --t (stroke), --t-text and --t-tile, so tool marks,
@@ -311,6 +401,128 @@ body {
   background: var(--bg);
   color: var(--text);
 }
+/* The ambient field (ADR 0022): two very soft lights at the top, violet left and cyan
+   right, and a fainter blue at the bottom right, fixed behind everything. It is what
+   the glass catches. Data never sits on it directly: rows, cells and lists sit on
+   panel glass. --muted keeps >= 4.5:1 on its densest point. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      60% 50% at 8% 0%,
+      color-mix(in srgb, var(--sp-2) var(--aurora), transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      60% 50% at 96% 6%,
+      color-mix(in srgb, var(--sp-4) var(--aurora), transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      45% 40% at 88% 100%,
+      color-mix(in srgb, var(--sp-3) calc(var(--aurora) / 2), transparent),
+      transparent 70%
+    );
+}
+
+/* Liquid glass (ADR 0022). Three tiers: chrome (1), panels (2) and overlays (3). Shared
+   components take their tier here; page parts add the .glass-<n> class. At most three
+   blurred layers on a screen (sidebar, one panel set, one overlay); blur is never on
+   rows or cells, only on their container. */
+.glass-1,
+.sidebar,
+.legend,
+.day-heading {
+  background: var(--glass-1);
+  -webkit-backdrop-filter: var(--glass-blur-1);
+  backdrop-filter: var(--glass-blur-1);
+}
+.glass-2,
+.card,
+.table-wrap,
+.events,
+.connect-card {
+  background: var(--sheen), var(--glass-2);
+  -webkit-backdrop-filter: var(--glass-blur-2);
+  backdrop-filter: var(--glass-blur-2);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--glass-edge), var(--glass-shadow);
+}
+.glass-3,
+.card.glass-3,
+.toast,
+.legend-pop,
+.gap-pop,
+.operation-dialog,
+.card.login-card {
+  background: var(--sheen), var(--glass-3);
+  -webkit-backdrop-filter: var(--glass-blur-3);
+  backdrop-filter: var(--glass-blur-3);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--glass-edge), var(--glass-shadow-lift);
+}
+/* Inside a panel, tables and lists are part of the panel: no second blur or shadow. */
+.card .table-wrap,
+.card .events,
+.card .connect-card,
+.glass-3 .table-wrap {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  border-radius: var(--radius);
+}
+/* Fallbacks (the token half is in the token section): no blur when the person asks for
+   less transparency, and system colours in forced-colours mode. */
+@media (prefers-reduced-transparency: reduce) {
+  .glass-1,
+  .sidebar,
+  .legend,
+  .day-heading,
+  .glass-2,
+  .card,
+  .table-wrap,
+  .events,
+  .connect-card,
+  .glass-3,
+  .card.glass-3,
+  .toast,
+  .legend-pop,
+  .gap-pop,
+  .operation-dialog,
+  .card.login-card {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (forced-colors: active) {
+  .glass-1,
+  .sidebar,
+  .legend,
+  .day-heading,
+  .glass-2,
+  .card,
+  .table-wrap,
+  .events,
+  .connect-card,
+  .glass-3,
+  .card.glass-3,
+  .toast,
+  .legend-pop,
+  .gap-pop,
+  .operation-dialog,
+  .card.login-card {
+    background: Canvas;
+    border-color: CanvasText;
+    box-shadow: none;
+  }
+}
 ::selection {
   background: color-mix(in srgb, var(--text) 16%, transparent);
 }
@@ -335,15 +547,14 @@ p a,
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
 }
-/* Focus belongs to Afe (ADR 0021 decision 6): a solid ink outline at a 2px offset
-   (always >= 3:1) plus a two-hue spectrum halo. Tools never draw offset rings. */
+/* Focus belongs to Afe (ADR 0022): a solid ink outline at a 2px offset (always >= 3:1,
+   never on glass alone) plus a soft blue halo just outside it. Tools never draw offset
+   rings. */
 :focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
   border-radius: 4px;
-  box-shadow:
-    -6px 0 18px -4px color-mix(in srgb, var(--sp-2) var(--glow-a), transparent),
-    6px 0 18px -4px color-mix(in srgb, var(--sp-4) var(--glow-a), transparent);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--sp-3) var(--glow-a), transparent);
 }
 code,
 pre,
@@ -461,16 +672,16 @@ details > summary:hover {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-4) var(--space-3) var(--space-3);
+  padding: calc(var(--space-5) - 2px) var(--space-4) var(--space-4);
   background: var(--sidebar);
-  border-right: 1px solid var(--border);
+  border-right: 1px solid var(--glass-border);
   z-index: 20;
 }
 .sidebar-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--space-1) var(--space-3) var(--space-4);
+  padding: 0 var(--space-2) var(--space-5);
 }
 .brand {
   display: inline-flex;
@@ -482,8 +693,8 @@ details > summary:hover {
 .brand:hover {
   text-decoration: none;
 }
-/* The Afe wordmark (icons.tsx BrandMark): "afe" in currentColor plus the
-   spectrum dot (ADR 0021 decision 12), sized by height. */
+/* The Afe wordmark (icons.tsx BrandMark): "afe" in currentColor plus the dot in the
+   full four-stop iris (the stops of --spectrum-mark; ADR 0022), sized by height. */
 .brand-mark {
   height: 1.375rem;
   width: auto;
@@ -510,8 +721,8 @@ details > summary:hover {
   flex: 1;
   overflow-y: auto;
   /* Reach the sidebar edge so the active rail is not clipped by the scroll box. */
-  margin: 0 calc(-1 * var(--space-3));
-  padding: 0 var(--space-3);
+  margin: 0 calc(-1 * var(--space-4));
+  padding: var(--space-1) var(--space-4);
   display: grid;
   align-content: start;
   gap: var(--space-5);
@@ -521,12 +732,12 @@ details > summary:hover {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 1px;
+  gap: var(--space-1);
 }
 .nav-heading {
-  margin: 0 0 var(--space-1);
+  margin: 0 0 calc(var(--space-1) + 2px);
   padding: 0 var(--space-3);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
   font-weight: 500;
   color: var(--muted);
 }
@@ -535,9 +746,10 @@ details > summary:hover {
   display: flex;
   align-items: center;
   gap: 0.625rem;
-  height: var(--control-h);
+  height: 2.25rem;
   padding: 0 var(--space-3);
-  border-radius: var(--radius-pill);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
   color: var(--text-2);
   font-size: var(--fs-md);
   font-weight: 500;
@@ -561,33 +773,27 @@ details > summary:hover {
   height: 0.6875rem;
 }
 .sidebar nav a:hover {
-  background: var(--surface-2);
+  background: var(--glass-inset);
   color: var(--text);
 }
-/* Active navigation is Afe's (ADR 0021 decision 5.1): a violet-to-cyan wash and
-   a drifting spectrum rail at the sidebar edge. */
+/* Active navigation is Afe's (ADR 0022): a glass pill with a static 2px spectrum rail
+   inside it. No wash, no glow, nothing moves. */
 .sidebar nav a[aria-current="page"] {
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--sp-2) 13%, var(--sidebar)),
-    color-mix(in srgb, var(--sp-4) 7%, var(--sidebar)) 70%,
-    var(--sidebar)
-  );
+  background: var(--glass-pill);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-edge), var(--shadow-sm);
   color: var(--text);
   font-weight: 600;
 }
 .sidebar nav a[aria-current="page"]::before {
   content: "";
   position: absolute;
-  left: calc(-1 * var(--space-3));
-  top: 6px;
-  bottom: 6px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: linear-gradient(180deg, var(--sp-1), var(--sp-2), var(--sp-3), var(--sp-4));
-  background-size: 100% 300%;
-  animation: drift-y 7s ease-in-out infinite alternate;
-  box-shadow: 0 0 12px color-mix(in srgb, var(--sp-3) var(--glow-a), transparent);
+  left: var(--space-1);
+  top: 0.5625rem;
+  bottom: 0.5625rem;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--spectrum);
 }
 .sidebar nav a[aria-current="page"] .icon {
   color: var(--text);
@@ -600,9 +806,9 @@ details > summary:hover {
 .session {
   display: grid;
   gap: var(--space-3);
-  border-top: 1px solid var(--border);
-  margin: 0 calc(-1 * var(--space-3)) calc(-1 * var(--space-3));
-  padding: var(--space-3) var(--space-3) var(--space-3) calc(var(--space-3) + var(--space-1));
+  border-top: 1px solid var(--glass-border);
+  margin: 0 calc(-1 * var(--space-4)) calc(-1 * var(--space-4));
+  padding: var(--space-4) var(--space-5);
 }
 .session-row {
   display: flex;
@@ -615,8 +821,8 @@ details > summary:hover {
   gap: 2px;
   padding: 2px;
   border-radius: var(--radius-pill);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
+  background: var(--glass-inset);
+  border: 1px solid var(--glass-border);
 }
 .theme-switch button {
   flex: 1;
@@ -641,12 +847,12 @@ details > summary:hover {
   color: var(--text);
 }
 .theme-switch button[aria-pressed="true"] {
-  background: var(--surface);
+  background: var(--glass-pill);
   color: var(--text);
   font-weight: 550;
   box-shadow: var(--shadow-sm);
 }
-/* The signed-in person: initials inside a spectrum ring (Afe's selection colour). */
+/* The signed-in person: initials inside a 1.5px spectrum ring (Afe's selection). */
 .avatar {
   position: relative;
   isolation: isolate;
@@ -668,7 +874,8 @@ details > summary:hover {
   z-index: -1;
 }
 .avatar::before {
-  inset: -2px;
+  inset: -1.5px;
+
   background: var(--spectrum);
 }
 .avatar::after {
@@ -698,52 +905,6 @@ main {
   position: relative;
   isolation: isolate;
 }
-/* The page aurora (ADR 0021 decision 5.1): a faint four-hue wash at the top of
-   every page, at most --aurora alpha, fading out within 260px. It sits behind the
-   page header, never behind data rows, and --muted text keeps >= 4.5:1 on it. */
-main::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 260px;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(
-      42% 100% at 6% 0%,
-      color-mix(in srgb, var(--sp-1) var(--aurora), transparent),
-      transparent 70%
-    ),
-    radial-gradient(
-      40% 95% at 34% 0%,
-      color-mix(in srgb, var(--sp-2) var(--aurora), transparent),
-      transparent 70%
-    ),
-    radial-gradient(
-      40% 90% at 64% 0%,
-      color-mix(in srgb, var(--sp-3) var(--aurora), transparent),
-      transparent 70%
-    ),
-    radial-gradient(
-      40% 90% at 96% 0%,
-      color-mix(in srgb, var(--sp-4) var(--aurora), transparent),
-      transparent 70%
-    );
-  -webkit-mask-image: linear-gradient(
-    180deg,
-    black 0%,
-    color-mix(in srgb, black 55%, transparent) 45%,
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    180deg,
-    black 0%,
-    color-mix(in srgb, black 55%, transparent) 45%,
-    transparent 100%
-  );
-}
 .shell-state {
   padding: var(--space-6);
 }
@@ -756,16 +917,11 @@ main::before {
   justify-items: center;
   gap: var(--space-4);
   padding: var(--space-6) var(--space-4);
-  background: var(--bg);
 }
 .card.login-card {
   width: min(26rem, 100%);
   padding: var(--space-6);
   margin: 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-sm);
-  border-radius: var(--radius-lg);
 }
 .login-card .brand-mark {
   height: 1.75rem;
@@ -811,9 +967,9 @@ main::before {
 
 /* Pages ------------------------------------------------------------------------ */
 .page {
-  max-width: 1240px;
+  max-width: var(--content-w);
   margin: 0 auto;
-  padding: var(--space-7) var(--space-7) 4rem;
+  padding: var(--space-8) calc(var(--space-7) + var(--space-2)) var(--space-9);
 }
 .page.narrow {
   max-width: 840px;
@@ -824,29 +980,19 @@ main::before {
   align-items: flex-end;
   gap: var(--space-4);
   flex-wrap: wrap;
-  margin-bottom: var(--space-6);
+  margin-bottom: calc(var(--space-6) + var(--space-2));
 }
+/* Page titles carry no accent (ADR 0022): the title, a one-line lede, and the page's
+   meta and actions on the right. */
 .page-header h1 {
-  margin-bottom: var(--space-1);
-}
-/* The page-title accent (ADR 0021 decision 5.1): a short drifting spectrum bar. */
-.page-header h1::after,
-.h-acc::after {
-  content: "";
-  display: block;
-  width: 56px;
-  height: 3px;
-  border-radius: 3px;
-  margin-top: var(--space-2);
-  background: var(--spectrum);
-  background-size: 300% 100%;
-  animation: drift 9s ease-in-out infinite alternate;
-  box-shadow: 0 2px 12px -2px color-mix(in srgb, var(--sp-2) var(--glow-a), transparent);
+  margin-bottom: 0;
+  font-weight: 600;
+  letter-spacing: -0.025em;
 }
 .lede {
-  margin: var(--space-1) 0 0;
+  margin: var(--space-2) 0 0;
   color: var(--text-2);
-  max-width: 70ch;
+  max-width: 60ch;
 }
 .mono-title {
   font-family: var(--mono);
@@ -863,15 +1009,11 @@ main::before {
   flex-wrap: wrap;
   align-items: center;
 }
-/* Ink: a card is a section under a hairline, not a box. Tables, the timeline and
-   forms inside it keep their own containers. The sign-in card is boxed (.login-card). */
+/* A card is a glass panel (ADR 0022, reversing ADR 0015's hairline section): tier 2,
+   generous padding, 32px apart. Tables and lists inside it join the panel. */
 .card {
-  background: transparent;
-  border: 0;
-  border-top: 1px solid var(--border);
-  border-radius: 0;
-  padding: var(--space-5) 0 var(--space-4);
-  margin-bottom: var(--space-4);
+  padding: calc(var(--space-5) + var(--space-1)) var(--space-6);
+  margin-bottom: var(--space-6);
   min-width: 0;
 }
 .card > h2,
@@ -886,14 +1028,14 @@ main::before {
 .grid-2 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: var(--space-4) var(--space-6);
+  gap: var(--space-5);
 }
 .grid-2 .card {
   margin-bottom: 0;
 }
 .grid-2 + .card,
 .grid-2 + section {
-  margin-top: var(--space-4);
+  margin-top: var(--space-6);
 }
 
 /* Sections and entity lists (AFE-83, AFE-86) --------------------------------- */
@@ -942,9 +1084,9 @@ main::before {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 3rem;
-  padding: var(--space-2) 0;
-  border-top: 1px solid var(--border);
+  min-height: var(--row-h);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--glass-border);
 }
 .entity-list > li:first-child {
   border-top: 0;
@@ -1006,11 +1148,12 @@ main::before {
 }
 /* A creation form opened in place by its section's "Add …" button. */
 .inline-form {
-  padding: var(--space-4);
-  margin-bottom: var(--space-4);
-  border: 1px solid var(--border-strong);
+  padding: var(--space-5);
+  margin-bottom: var(--space-5);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--glass-inset);
+  box-shadow: var(--glass-edge);
 }
 .form-pair {
   display: grid;
@@ -1032,10 +1175,11 @@ main::before {
   font-weight: 550;
   line-height: 1;
   height: var(--control-h);
-  padding: 0 var(--space-4);
+  padding: 0 calc(var(--space-4) + 2px);
   border-radius: var(--radius-pill);
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-pill);
+  box-shadow: var(--glass-edge);
   color: var(--text);
   cursor: pointer;
   text-decoration: none;
@@ -1046,11 +1190,12 @@ main::before {
     color var(--dur) var(--ease);
 }
 .btn:hover {
-  background: var(--surface-2);
+  background: var(--surface);
+  border-color: var(--border-strong);
   text-decoration: none;
 }
 .btn:active {
-  background: var(--surface-3);
+  background: var(--surface-2);
 }
 .btn:disabled {
   opacity: 0.55;
@@ -1063,9 +1208,11 @@ main::before {
   background: var(--accent-solid);
   color: var(--on-accent);
   border-color: transparent;
+  box-shadow: var(--shadow-ink);
 }
 .btn-primary:hover {
   background: var(--accent-solid-hover);
+  border-color: transparent;
 }
 .btn-primary:active {
   background: var(--accent-solid);
@@ -1093,7 +1240,7 @@ main::before {
 }
 .btn-sm {
   height: 2rem;
-  padding: 0 var(--space-3);
+  padding: 0 calc(var(--space-3) + 2px);
   font-size: var(--fs-sm);
 }
 .btn-sm.btn-icon {
@@ -1110,7 +1257,7 @@ main::before {
 .btn-wide {
   width: 100%;
   margin-top: var(--space-4);
-  height: 2.5rem;
+  height: 2.75rem;
 }
 .btn-link {
   background: none;
@@ -1256,8 +1403,8 @@ legend {
   gap: var(--space-3);
   align-items: flex-end;
   padding: 0 0 var(--space-5);
-  margin-bottom: var(--space-5);
-  border-bottom: 1px solid var(--border);
+  margin-bottom: var(--space-6);
+  border-bottom: 1px solid var(--glass-border);
 }
 .filters fieldset {
   border: none;
@@ -1331,17 +1478,20 @@ legend {
   align-items: center;
   gap: 0.25rem;
   max-width: 100%;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-pill);
-  padding: 0.05rem 0.55rem;
-  background: var(--surface);
+  padding: 0.125rem 0.5625rem;
+  background: var(--glass-inset);
+  box-shadow: var(--glass-edge);
   color: var(--text);
-  font-weight: 500;
+  font-size: var(--fs-sm);
+  font-weight: 550;
   white-space: nowrap;
 }
 .env-chip.pl {
   background: var(--ink);
-  border-color: var(--ink);
+  border-color: transparent;
+  box-shadow: none;
   color: var(--on-ink);
 }
 .env-chip .icon {
@@ -1354,8 +1504,8 @@ legend {
 .callout {
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: var(--space-3) var(--space-4);
-  margin: 0 0 var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  margin: 0 0 var(--space-5);
   background: var(--surface);
   font-size: var(--fs-md);
   line-height: var(--lh-dense);
@@ -1379,16 +1529,15 @@ legend {
   border-color: color-mix(in srgb, var(--ok) 30%, transparent);
   background: var(--ok-bg);
 }
-/* The observation-gap panel is the one attention item on a page: a warn edge and
-   a soft yellow glow (ADR 0021 decision 7). */
+/* The observation-gap panel is the one attention item on a page: a warn edge and a
+   faint yellow ring, no glow (ADR 0022 keeps glows to focus, the hero tile and live). */
 .callout-gap {
   position: relative;
   border-color: var(--warn-border);
   background: var(--surface);
   box-shadow:
     inset 3px 0 0 var(--warn),
-    0 0 0 4px color-mix(in srgb, var(--warn-fill) 12%, transparent),
-    0 8px 28px -12px color-mix(in srgb, var(--warn-fill) var(--glow-a), transparent);
+    0 0 0 4px color-mix(in srgb, var(--warn-fill) 12%, transparent);
 }
 .callout-gap svg.tri {
   vertical-align: -2px;
@@ -1440,11 +1589,10 @@ legend {
   align-items: flex-start;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
+  border-radius: var(--radius-lg);
   box-shadow:
-    var(--shadow-md),
+    var(--glass-edge),
+    var(--glass-shadow-lift),
     inset 2px 0 0 var(--text);
   color: var(--text);
   font-size: var(--fs-md);
@@ -1454,12 +1602,14 @@ legend {
 }
 .toast-ok {
   box-shadow:
-    var(--shadow-md),
+    var(--glass-edge),
+    var(--glass-shadow-lift),
     inset 2px 0 0 var(--ok);
 }
 .toast-error {
   box-shadow:
-    var(--shadow-md),
+    var(--glass-edge),
+    var(--glass-shadow-lift),
     inset 2px 0 0 var(--bad);
 }
 .toast-icon {
@@ -1497,22 +1647,6 @@ legend {
     bottom: var(--space-4);
   }
 }
-@keyframes drift {
-  from {
-    background-position: 0% 50%;
-  }
-  to {
-    background-position: 100% 50%;
-  }
-}
-@keyframes drift-y {
-  from {
-    background-position: 50% 0%;
-  }
-  to {
-    background-position: 50% 100%;
-  }
-}
 @keyframes ping {
   0% {
     transform: scale(0.6);
@@ -1523,7 +1657,7 @@ legend {
     opacity: 0;
   }
 }
-/* Reduced motion: no drift, pulse, spin or breathing; static shapes stay. */
+/* Reduced motion: no pulse, spin or glass lift; static shapes stay. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1531,12 +1665,15 @@ legend {
     animation: none !important;
     transition: none !important;
   }
+  .connect-card:hover {
+    transform: none;
+  }
 }
 .empty {
   text-align: center;
-  padding: 3rem var(--space-4);
+  padding: var(--space-7) var(--space-5);
   border: 1px dashed var(--border-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: transparent;
   color: var(--muted);
 }
@@ -1659,31 +1796,25 @@ legend {
   transition: opacity 0.2s;
 }
 
-/* The tool legend (ToolLegend, ADR 0021 decision 3): sticky under the page title on
-   every screen that colour-codes tools. Lists only the connected tools, each with
-   its logo, name and stroke swatch, then the screen's other keys and Afe's. */
+/* The tool legend (ToolLegend, ADR 0021 decision 3, ADR 0022): one line of chrome glass,
+   sticky under the page title on every screen that colour-codes tools. Lists only the
+   connected tools, each with its logo, name and stroke swatch; the screen's other
+   keys and Afe's sit behind the "Key" disclosure. */
 .legend {
   position: sticky;
-  top: var(--sticky-top);
+  top: calc(var(--sticky-top) + var(--space-3));
   z-index: 5;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) 0.875rem;
+  gap: var(--space-2) var(--space-4);
   margin: 0 0 var(--space-5);
-  padding: 7px var(--space-2) 7px 0.875rem;
-  border: 1px solid transparent;
-  border-radius: 14px;
-  background:
-    linear-gradient(
-        color-mix(in srgb, var(--surface) 90%, transparent),
-        color-mix(in srgb, var(--surface) 90%, transparent)
-      )
-      padding-box,
-    linear-gradient(100deg, var(--border-strong), var(--border) 40%, var(--border)) border-box;
-  -webkit-backdrop-filter: blur(12px) saturate(1.3);
-  backdrop-filter: blur(12px) saturate(1.3);
-  box-shadow: 0 8px 24px -18px color-mix(in srgb, var(--text) 35%, transparent);
+  padding: var(--space-2) var(--space-2) var(--space-2) 0.875rem;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    var(--glass-edge),
+    0 8px 24px -18px color-mix(in srgb, var(--text) 30%, transparent);
   font-size: var(--fs-xs);
 }
 .legend-title {
@@ -1714,10 +1845,11 @@ legend {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 3px 0.625rem 3px 3px;
+  padding: 3px var(--space-3) 3px 3px;
   border-radius: var(--radius-pill);
-  border: 1px solid var(--border);
-  background: var(--surface);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-inset);
+  box-shadow: var(--glass-edge);
   color: var(--text);
   font-size: var(--fs-sm);
   font-weight: 550;
@@ -1772,32 +1904,51 @@ legend {
   font-size: var(--fs-xs);
   color: var(--muted);
 }
-.legend-sep {
-  width: 1px;
-  align-self: stretch;
-  background: var(--border);
+/* The screen's other keys open from the legend's "Key" button as an overlay. */
+.legend-key {
+  position: relative;
+  margin-left: auto;
+}
+.legend-key > .btn .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--muted);
+  transition: transform var(--dur) var(--ease);
+}
+.legend-key > .btn[aria-expanded="true"] .icon {
+  transform: rotate(180deg);
+}
+.legend-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--space-2));
+  z-index: 10;
+  width: max-content;
+  max-width: min(22rem, calc(100vw - 2 * var(--space-4)));
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg);
 }
 .legend-keys {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.375rem 0.875rem;
-  margin-left: auto;
-  padding-right: 0.375rem;
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
   color: var(--text-2);
+  font-size: var(--fs-sm);
 }
+.legend-keys > li,
 .legend-keys > span {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 0.375rem;
-  white-space: nowrap;
+  gap: var(--space-2);
 }
 .key-sp {
   width: 1.375rem;
   height: 6px;
+  flex: none;
   border-radius: 3px;
   background: var(--spectrum);
-  box-shadow: 0 0 8px -1px color-mix(in srgb, var(--sp-2) var(--glow-a), transparent);
 }
 .key-gap {
   width: 1rem;
@@ -1813,30 +1964,27 @@ legend {
 
 @media (max-width: 640px) {
   .legend {
-    gap: 0.375rem 0.625rem;
-    padding: 6px var(--space-2);
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+    padding: 6px 6px 6px var(--space-2);
     margin-bottom: var(--space-4);
   }
-  .legend-title > span,
-  .legend-sep {
+  .legend-title {
     display: none;
   }
+  .legend-tools {
+    flex-wrap: nowrap;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
   .lg {
+    flex: none;
     gap: 0.375rem;
     padding-right: var(--space-2);
   }
   .lg-sw {
     width: 0.875rem;
-  }
-  .legend-keys {
-    width: 100%;
-    margin-left: 0;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .legend-keys > span {
-    flex: none;
   }
 }
 
@@ -1854,7 +2002,7 @@ legend {
   height: 8px;
   flex: none;
   border-radius: 50%;
-  background: conic-gradient(var(--sp-1), var(--sp-2), var(--sp-3), var(--sp-4), var(--sp-1));
+  background: conic-gradient(var(--sp-2), var(--sp-3), var(--sp-4), var(--sp-2));
   box-shadow: 0 0 8px color-mix(in srgb, var(--sp-3) var(--glow-a), transparent);
 }
 .pulse::after {
@@ -1897,7 +2045,7 @@ legend {
   height: 7px;
   flex: none;
   border-radius: 50%;
-  background: conic-gradient(var(--sp-1), var(--sp-2), var(--sp-3), var(--sp-4), var(--sp-1));
+  background: conic-gradient(var(--sp-2), var(--sp-3), var(--sp-4), var(--sp-2));
 }
 
 /* Observation method: neutral, with an icon and the word. Reconciled and backfilled
@@ -1963,14 +2111,7 @@ svg.tri {
   height: 0.6875rem;
   flex: none;
   border-radius: 50%;
-  background: conic-gradient(
-    from 90deg,
-    transparent 10%,
-    var(--sp-1),
-    var(--sp-2),
-    var(--sp-3),
-    var(--sp-4)
-  );
+  background: conic-gradient(from 90deg, transparent 10%, var(--sp-2), var(--sp-3), var(--sp-4));
   -webkit-mask: radial-gradient(
     farthest-side,
     transparent calc(100% - 2.5px),
@@ -2128,29 +2269,30 @@ a.alert-badge:hover {
 .day-heading {
   position: sticky;
   top: var(--sticky-top);
-  background: var(--bg);
-  margin: var(--space-5) 0 0;
-  padding: var(--space-2) 0;
+  width: fit-content;
+  margin: var(--space-6) 0 var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-pill);
   font-size: var(--fs-sm);
   font-weight: 600;
-  color: var(--muted);
+  color: var(--text-2);
   z-index: 2;
 }
 .events {
   list-style: none;
   margin: 0;
-  padding: 0;
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
+  padding: var(--space-1) 0;
+  overflow: hidden;
 }
 .event-row + .event-row {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--glass-border);
 }
 .row-link {
   display: grid;
   grid-template-columns: 5rem 1fr auto;
   gap: var(--space-4);
-  padding: var(--space-3);
+  padding: var(--space-4) var(--space-5);
   line-height: var(--lh-dense);
   color: inherit;
   text-decoration: none;
@@ -2158,7 +2300,7 @@ a.alert-badge:hover {
   transition: background var(--dur) var(--ease);
 }
 .row-link:hover {
-  background: var(--surface-2);
+  background: var(--glass-inset);
   text-decoration: none;
 }
 .row-link:focus-visible {
@@ -2237,10 +2379,7 @@ a.alert-badge:hover {
 /* Tables and key/value lists ------------------------------------------------ */
 .table-wrap {
   overflow-x: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-5);
 }
 .table {
   border-collapse: collapse;
@@ -2251,26 +2390,33 @@ a.alert-badge:hover {
 .table th,
 .table td {
   text-align: left;
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border);
+  padding: var(--space-4) calc(var(--space-4) + var(--space-1));
+  border-bottom: 1px solid var(--glass-border);
   vertical-align: top;
   line-height: var(--lh-dense);
+}
+.table tbody tr {
+  height: var(--row-h);
 }
 .table tbody tr:last-child td {
   border-bottom: none;
 }
 .table th {
-  font-size: var(--fs-sm);
+  height: 2.75rem;
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-3);
+  vertical-align: middle;
+  font-size: var(--fs-xs);
   font-weight: 500;
   color: var(--muted);
-  background: var(--surface);
+  background: transparent;
   white-space: nowrap;
 }
 .table tbody tr {
   transition: background var(--dur) var(--ease);
 }
 .table tbody tr:hover td {
-  background: color-mix(in srgb, var(--surface-2) 60%, transparent);
+  background: var(--glass-inset);
 }
 .table tr.row-reconciliation td,
 .table tr.row-backfill td {
@@ -2337,18 +2483,16 @@ a.alert-badge:hover {
   position: relative;
   display: grid;
   gap: 0.2rem;
-  padding: var(--space-4);
-  padding-left: 2.75rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
+  padding: var(--space-5);
+  padding-left: 3rem;
   text-decoration: none;
   font-size: var(--fs-md);
   line-height: var(--lh-dense);
   color: var(--text-2);
   transition:
     border-color var(--dur) var(--ease),
-    box-shadow var(--dur) var(--ease);
+    box-shadow var(--dur) var(--ease),
+    transform var(--dur) var(--ease);
 }
 .empty .connect-card,
 .empty .connect-card:hover,
@@ -2360,8 +2504,8 @@ a.alert-badge:hover {
 }
 .connect-card > .tool-mark {
   position: absolute;
-  left: var(--space-4);
-  top: 1.1rem;
+  left: var(--space-5);
+  top: 1.6rem;
   width: 1.125rem;
   height: 1.125rem;
 }
@@ -2370,8 +2514,11 @@ a.alert-badge:hover {
   font-weight: 600;
   font-size: var(--fs-base);
 }
+/* Glass lifts on hover (2px, a deeper shadow); not under reduced motion. */
 .connect-card:hover {
-  border-color: var(--text);
+  border-color: var(--border-strong);
+  box-shadow: var(--glass-edge), var(--glass-shadow-lift);
+  transform: translateY(-2px);
   text-decoration: none;
 }
 .conn-list {
@@ -2408,7 +2555,7 @@ a.alert-badge:hover {
     height: auto;
     padding: 0 var(--space-3);
     border-right: none;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--glass-border);
     gap: 0;
   }
   .sidebar-top {
@@ -2432,7 +2579,7 @@ a.alert-badge:hover {
     margin: 0 calc(-1 * var(--space-3));
   }
   .page {
-    padding: var(--space-6) var(--space-5) 3rem;
+    padding: var(--space-7) var(--space-6) var(--space-8);
   }
 }
 @media (max-width: 640px) {
@@ -2470,10 +2617,11 @@ a.alert-badge:hover {
     padding: var(--space-2) var(--space-3);
   }
   .page {
-    padding: var(--space-5) var(--space-4) 3rem;
+    padding: var(--space-6) var(--space-4) var(--space-7);
   }
   .card {
-    padding: var(--space-4) 0;
+    padding: var(--space-5) var(--space-4);
+    margin-bottom: var(--space-5);
   }
   .card.login-card {
     padding: var(--space-5);
@@ -2489,16 +2637,12 @@ a.alert-badge:hover {
   max-height: calc(100% - var(--space-5));
   overflow: auto;
   overflow-wrap: anywhere;
-  padding: var(--space-5);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
+  padding: var(--space-6);
   color: var(--text);
-  box-shadow: var(--shadow-md);
 }
 .operation-dialog::backdrop {
   background: var(--bg);
-  opacity: 0.8;
+  opacity: 0.6;
 }
 
 :root:has(.operation-dialog[open]) {
@@ -2513,4 +2657,42 @@ a.alert-badge:hover {
 }
 .operation-dialog .form-end {
   margin-top: var(--space-5);
+}
+
+/* The gap pill (GapBanners compact, ADR 0022): one status pill in the page header that
+   opens the observation-gap panel as an overlay. */
+.gap-pill-wrap {
+  position: relative;
+}
+.gap-pill {
+  gap: var(--space-2);
+  color: var(--warn-text);
+}
+.gap-pill > .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--muted);
+}
+.gap-pill[aria-expanded="true"] > .icon {
+  transform: rotate(180deg);
+}
+.gap-pill-word {
+  font-weight: 600;
+}
+.gap-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--space-2));
+  z-index: 30;
+  width: min(36rem, calc(100vw - 2 * var(--space-4)));
+  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  text-align: left;
+}
+.gap-pop .callout-gap {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }

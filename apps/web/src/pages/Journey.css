@@ -39,10 +39,10 @@
   padding: 0.3rem 0.7rem;
 }
 .segmented .btn:first-child {
-  border-radius: 6px 0 0 6px;
+  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
 }
 .segmented .btn:last-child {
-  border-radius: 0 6px 6px 0;
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
 }
 .segmented .btn + .btn {
   border-left: none;
@@ -68,7 +68,7 @@
   align-items: baseline;
   padding: 0.45rem 0.6rem;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
 }
 .where-status {
   font-weight: 650;
@@ -123,10 +123,7 @@
 .journey-scroll {
   overflow: auto;
   max-height: 70vh;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
-  padding: 0.5rem;
+  padding: var(--space-3);
 }
 .journey-canvas {
   position: relative;
@@ -293,7 +290,7 @@
   margin-top: 0.75rem;
   padding: 0.6rem 0.8rem;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
   min-height: 3.5rem;
 }

@@ -597,7 +597,7 @@ function ToolPicker({
       </button>
       {open && (
         <div
-          className="users-tool-menu"
+          className="users-tool-menu glass-3"
           id="users-tool-menu"
           role="dialog"
           aria-label="Choose a tool"

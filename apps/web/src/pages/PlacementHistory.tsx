@@ -124,7 +124,7 @@ export function PlacementHistoryPanel({
 
   return (
     <aside
-      className="env-panel card"
+      className="env-panel card glass-3"
       aria-labelledby="env-panel-title"
       onKeyDown={(e) => {
         if (e.key === "Escape") {

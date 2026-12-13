@@ -66,7 +66,7 @@
   min-width: 0;
   min-height: var(--space-7);
   padding: var(--space-3);
-  border: 0;
+  border: 1.5px solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text);
@@ -80,14 +80,13 @@
 .users-row:hover:not(:disabled) {
   background: var(--surface-2);
 }
-/* The person being edited: selection is Afe's spectrum (ADR 0021 decision 6). */
+/* The person being edited: selection is Afe's 1.5px spectrum ring (ADR 0022). */
 .users-row[aria-pressed="true"] {
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--sp-2) var(--tint), var(--surface)),
-    color-mix(in srgb, var(--sp-4) var(--tint), var(--surface))
-  );
-  box-shadow: inset 3px 0 0 var(--sp-2);
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-sm);
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    var(--spectrum) border-box;
 }
 .users-row:disabled {
   cursor: wait;
@@ -225,10 +224,7 @@
   display: grid;
   gap: var(--space-2);
   padding: var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow-md);
+  border-radius: var(--radius-lg);
 }
 .users-tool-options {
   max-height: calc(var(--space-7) * 4);
