@@ -48,6 +48,11 @@
   --text: #0d1117;
   --text-2: #3d4554;
   --muted: #505865;
+  /* Secondary and muted text inside floating overlays (popovers, menus, dialogs, the
+     side panel, toasts): the overlay glass is clear, and a solid ink element under it
+     leaves only the fill between text and ink (AFE-133 QA F3). One step, both levels. */
+  --overlay-text-2: #343b48;
+  --overlay-muted: #343b48;
 
   /* Ink: buttons, links, navigation, the focus outline */
   --ink: #0d1117;
@@ -214,6 +219,8 @@
     --text: #edf0f5;
     --text-2: #b8bfcc;
     --muted: #a0a7b5;
+    --overlay-text-2: #d0d5dd;
+    --overlay-muted: #d0d5dd;
 
     --ink: #edf0f5;
     --on-ink: #0a0c10;
@@ -250,7 +257,7 @@
 
     --glass-1: rgba(20, 24, 32, 0.46);
     --glass-2: rgba(20, 24, 32, 0.48);
-    --glass-3: rgba(24, 28, 37, 0.72);
+    --glass-3: rgba(24, 28, 37, 0.78);
     --glass-inset: rgba(255, 255, 255, 0.07);
     --glass-blur-1: blur(8px) saturate(200%);
     --glass-blur-2: blur(12px) saturate(200%);
@@ -283,6 +290,8 @@
   --text: #edf0f5;
   --text-2: #b8bfcc;
   --muted: #a0a7b5;
+  --overlay-text-2: #d0d5dd;
+  --overlay-muted: #d0d5dd;
 
   --ink: #edf0f5;
   --on-ink: #0a0c10;
@@ -319,7 +328,7 @@
 
   --glass-1: rgba(20, 24, 32, 0.46);
   --glass-2: rgba(20, 24, 32, 0.48);
-  --glass-3: rgba(24, 28, 37, 0.72);
+  --glass-3: rgba(24, 28, 37, 0.78);
   --glass-inset: rgba(255, 255, 255, 0.07);
   --glass-blur-1: blur(8px) saturate(200%);
   --glass-blur-2: blur(12px) saturate(200%);
@@ -501,6 +510,16 @@ body::before {
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-xl);
   box-shadow: var(--glass-edge), var(--glass-shadow-lift);
+}
+/* Floating overlays darken (light) or lighten (dark) their secondary and muted text:
+   see --overlay-text-2. Body, status (on tiles) and tool badges are unchanged. */
+.glass-3,
+.toast,
+.legend-pop,
+.gap-pop,
+.operation-dialog {
+  --text-2: var(--overlay-text-2);
+  --muted: var(--overlay-muted);
 }
 /* Inside a panel, tables and lists are part of the panel: no second blur or shadow. */
 .card .table-wrap,

@@ -397,6 +397,8 @@ describe(`design system (${DOC})`, () => {
       "--text",
       "--text-2",
       "--muted",
+      "--overlay-text-2",
+      "--overlay-muted",
       "--accent",
       "--ok-text",
       "--warn-text",
@@ -516,24 +518,26 @@ describe(`design system (${DOC})`, () => {
               }
             }
         }
-        // (c) An overlay over a solid ink element (the production environment chip under
-        // the gaps popover or the "Key" disclosure): its short blur leaves about 80% of
-        // the ink in place under the text, measured in the browser (AFE-133, D-0050).
-        // Overlays carry body and secondary text there.
+        // (c) A floating overlay over a solid ink element. An ink element larger than
+        // the blur (the production chip under a 6px blur measured ~96% ink in the
+        // browser, QA F3; an ink button leaves all of it) is modelled as 100% ink.
+        // Overlays scope their secondary and muted text to --overlay-text-2 and
+        // --overlay-muted (see the next test); body text and those must hold 4.6:1.
+        // The sheen's top stop is drawn over the fill too: white, so it lifts a dark
+        // overlay towards light text (dark at the 375 head line measured 4.05:1, QA F3
+        // stress test). Check the fill with and without it.
         const ink = colour(theme, "--ink");
-        for (const [sp, share] of FIELD_LIGHTS) {
-          const a = percent(theme, "var(--aurora)") * share;
-          const c = colour(theme, sp);
-          const panel = over(colour(theme, "--glass-2"), over([c[0], c[1], c[2], a], bg));
-          const glass = over(
-            colour(theme, "--glass-3"),
-            over([ink[0], ink[1], ink[2], 0.8], panel),
-          );
-          for (const fg of ["--text", "--text-2"]) {
-            const r = ratio(over(colour(theme, fg), glass), glass);
-            if (r < 4.5) failures.push(`${fg} on --glass-3 over --ink (${sp}): ${r.toFixed(2)}:1`);
+        const glass = over(colour(theme, "--glass-3"), ink);
+        const sheenTop = /rgba?\([^)]*\)/.exec(lookup(theme, "--sheen") ?? "")?.[0];
+        const sheened = sheenTop ? over(parse(theme, sheenTop, "--sheen"), glass) : glass;
+        for (const [where, back] of [
+          ["", glass],
+          [" under the sheen", sheened],
+        ] as const)
+          for (const fg of ["--text", "--overlay-text-2", "--overlay-muted"]) {
+            const r = ratio(over(colour(theme, fg), back), back);
+            if (r < 4.6) failures.push(`${fg} on --glass-3 over --ink${where}: ${r.toFixed(2)}:1`);
           }
-        }
         expect(failures, `Raise the glass fill or darken the text (${DOC}, rule 9)`).toEqual([]);
       });
     }
@@ -556,6 +560,21 @@ describe(`design system (${DOC})`, () => {
     }));
     const solid = (tone: string) =>
       new RegExp(`background\\s*:\\s*var\\(--(?:${tone}-bg|surface)\\)`);
+    it("floating overlays use the overlay secondary and muted text (QA F3)", () => {
+      const OVERLAYS = [".glass-3", ".toast", ".legend-pop", ".gap-pop", ".operation-dialog"];
+      const failures: string[] = [];
+      for (const sel of OVERLAYS) {
+        const own = rules
+          .filter((r) => r.selectors.includes(sel))
+          .map((r) => r.body)
+          .join(";");
+        if (!/--text-2\s*:\s*var\(--overlay-text-2\)/.test(own))
+          failures.push(`${sel}: needs --text-2: var(--overlay-text-2)`);
+        if (!/--muted\s*:\s*var\(--overlay-muted\)/.test(own))
+          failures.push(`${sel}: needs --muted: var(--overlay-muted)`);
+      }
+      expect(failures, `Overlay text tokens (${DOC}, rule 9)`).toEqual([]);
+    });
     it("each overlay status selector paints a solid tile", () => {
       const failures: string[] = [];
       for (const [sel, tone] of OVERLAY_STATUS) {

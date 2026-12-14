@@ -54,7 +54,7 @@ on the real tokens (D-0050). The website follows the same level.
    panels (`--glass-2`: cards, tables, the matrix, the timeline) and overlays
    (`--glass-3`: dialogs, menus, popovers, side panels, toasts), plus `--glass-inset`
    for chips inside glass. Option C, "strong" (D-0050): each is a clear fill (light
-   .48 / .44 / .64 white, dark .46 / .48 / .72 of the dark surface; inset .35 light,
+   .48 / .44 / .64 white, dark .46 / .48 / .78 of the dark surface; inset .35 light,
    .07 dark), a short backdrop blur at 200% saturation (`--glass-blur-*`: 8 / 12 / 6 px
    light, 8 / 12 / 10 px dark), a lit rim (`--glass-border`, white in light; and
    `--glass-edge`: top and left specular lines, an inner glow and, through
@@ -69,9 +69,12 @@ on the real tokens (D-0050). The website follows the same level.
    system colours. Text contrast is checked against every tier composited over each
    light of the field at its densest, and chrome and overlays also over a "busy"
    backdrop (a panel over the field carrying 15% text), and overlays over a solid ink
-   element (the production chip under a popover: 80% of the ink stays under a short
-   blur) hold body and secondary text; that case, measured in the browser, is why the
-   overlay fill is .64 / .72 rather than the mock-up's .50 / .64. Fills never drop below option
+   element (the production chip under a popover: QA measured about 96% of the ink left
+   under the light blur, so it is modelled as all ink, with and without the sheen) hold
+   body, secondary and muted text at 4.6:1; that case, measured in the browser, is why the
+   overlay fill is .64 / .78 rather than the mock-up's .50 / .64, and why overlays use
+   one darker (light `#343B48`) or lighter (dark `#D0D5DD`) step for secondary and muted
+   text (`--overlay-text-2`, `--overlay-muted`; AFE-133 QA F3). Fills never drop below option
    C's .44 (light) / .46 (dark). So the worst case passes AA, the text tokens move:
    light `--muted` `#505865`, `--text-2` `#3D4554`, `--argocd-text` `#B5351B`,
    `--ok-text` `#117337`, `--warn-text` `#815D00`, `--ghactions-text` `#1661C1`,
