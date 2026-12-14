@@ -12,7 +12,7 @@ import type {
 } from "../api/environments.ts";
 import { journeyHref } from "../api/environments.ts";
 import { gapReason, toolLabel } from "../components.tsx";
-import { formatDateTime, formatRelative } from "../format.ts";
+import { formatAgeShort, formatDateTime, formatRelative } from "../format.ts";
 import { icons } from "../icons.tsx";
 import { Link } from "../router.tsx";
 
@@ -163,36 +163,26 @@ export function KindBadge({ kind }: { kind: PlacementKind }) {
   );
 }
 
-export function GapFlagBadges({
-  evidenceInGap,
-  possiblyStale,
+export function TimeAgo({
+  iso,
+  prefix,
+  short = false,
 }: {
-  evidenceInGap: boolean;
-  possiblyStale: boolean;
+  iso: string;
+  prefix?: string;
+  /** The compact form ("3 h") for dense cells; screen readers still hear "ago". */
+  short?: boolean;
 }) {
-  return (
-    <>
-      {evidenceInGap && (
-        <span
-          className="badge gap-badge"
-          title="An event this placement relies on happened while its connection was not observed; related events may be missing"
-        >
-          evidence in a gap
-        </span>
-      )}
-      {possiblyStale && (
-        <span
-          className="badge gap-badge"
-          title="The connection had an observation gap after this went live: a later deployment may have been missed"
-        >
-          possibly stale
-        </span>
-      )}
-    </>
-  );
-}
-
-export function TimeAgo({ iso, prefix }: { iso: string; prefix?: string }) {
+  if (short) {
+    const text = formatAgeShort(iso);
+    return (
+      <time dateTime={iso} title={formatDateTime(iso)}>
+        {prefix}
+        {text}
+        {text !== "now" && !text.startsWith("in ") && <span className="sr-only"> ago</span>}
+      </time>
+    );
+  }
   return (
     <time dateTime={iso} title={formatDateTime(iso)}>
       {prefix}

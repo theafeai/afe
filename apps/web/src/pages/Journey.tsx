@@ -572,7 +572,7 @@ export function JourneyDiagram({ journey }: { journey: Journey }) {
   return (
     <div className="journey-diagram-wrap">
       <Legend />
-      <div className="journey-scroll" ref={ref}>
+      <div className="journey-scroll glass-2" ref={ref}>
         <div
           className="journey-canvas"
           style={{ width: layout.width, height: layout.height }}

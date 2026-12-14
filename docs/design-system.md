@@ -4,14 +4,16 @@ This is the binding reference for every change to the web UI (`apps/web`). It
 implements [ADR 0009](decisions/0009-web-ui-design-system.md), the type scale of
 [ADR 0012](decisions/0012-readable-type-scale.md), the tool colours of
 [ADR 0013](decisions/0013-tool-colour-coding.md), the Ink base of
-[ADR 0015](decisions/0015-ink-design-language.md) and the Spectrum design language
-of [ADR 0021](decisions/0021-spectrum-design-language.md). Humans and
+[ADR 0015](decisions/0015-ink-design-language.md), the Spectrum design language
+of [ADR 0021](decisions/0021-spectrum-design-language.md) and its calmer form with
+liquid glass and more space, [ADR 0022](decisions/0022-spectrum-calm-liquid-glass.md)
+(proposed, AFE-133). Humans and
 agents follow it for **all** UI work, new features included. The rules marked
 **[enforced]** are checked by `apps/web/src/design-system.test.ts`, which runs
 in `pnpm test`; a violation fails CI.
 
 Contents: [Rules](#rules) · [Principles](#principles) · [Tokens](#tokens) ·
-[Typography](#typography) · [Layout and page anatomy](#layout-and-page-anatomy) ·
+[Glass](#glass) · [Typography](#typography) · [Layout and page anatomy](#layout-and-page-anatomy) ·
 [Components](#components) · [Status language](#status-language) ·
 [Patterns](#patterns) · [Adding to the system](#adding-to-the-system) ·
 [UI change checklist](#ui-change-checklist)
@@ -49,16 +51,27 @@ Contents: [Rules](#rules) · [Principles](#principles) · [Tokens](#tokens) ·
    Changing a token value re-runs this check. **[enforced]**
 9. **Strokes meet 3:1.** Every tool stroke (`--<tool>`) and status stroke (`--ok`,
    `--warn`, `--bad`) is ≥ 3:1 on all three surfaces in both themes, and `--muted`
-   keeps ≥ 4.5:1 on the densest point of the page aurora. **[enforced]**
+   keeps ≥ 4.5:1 on the densest point of the ambient field. Every text token
+   (`--text`, `--text-2`, `--muted`, status and tool text) keeps ≥ 4.5:1 on every
+   glass tier, composited over each light of the field at its densest, and chrome
+   and overlay tiers also over a "busy" backdrop (a panel over the field carrying
+   15% text). Overlays over a solid ink element (modelled as all ink, with and
+   without the sheen) keep `--text`, `--overlay-text-2` and `--overlay-muted` at
+   4.6:1, and every overlay selector uses those two for its secondary and muted text. Glass fills stay at or above
+   option C's .44 (light) and .46 (dark) (D-0050).
+   **[enforced]**
 10. **Every tool is complete.** Each logo in `TOOL_PATHS` (`icons.tsx`) has
     `--<tool>`, `--<tool>-text` and `--<tool>-tile` in light and dark and a
     `.t-<tool>` class. A new connector fails the build until it has its colours.
     **[enforced]**
 11. **The spectrum has five jobs and no others.** `--sp-*`, `--spectrum`,
-    `--aurora` and tokens built from them appear only in the selectors listed in
-    `SPECTRUM_SELECTORS` in the test (Afe itself, selection and focus, live,
-    Afe's inferences, all-tools summaries), and never in `.ts`/`.tsx`. Adding a
-    selector there is a design decision recorded in ADR 0021. **[enforced]**
+    `--spectrum-mark`, `--aurora` and tokens built from them appear only in the
+    selectors listed in `SPECTRUM_SELECTORS` in the test (Afe itself: the mark, the
+    ambient field and the active-nav rail; selection and focus; live; Afe's
+    inferences; all-tools summaries), and never in `.ts`/`.tsx`. Nothing in the
+    spectrum animates except `.pulse` and `.spin`, and there are no `drift`
+    keyframes. Adding a selector there is a design decision recorded in an ADR.
+    **[enforced]**
 12. **Colours keep their jobs.** Tool tokens (`--<tool>*`, `--t*`) never appear in
     a status rule (`.s-*`, `.si`, `.tri`, `.outcome*`, `.health*`, `.status*`,
     `.conf*`, `.gap-*`, `.severity*`, …), and status tokens (`--ok*`, `--warn*`
@@ -77,26 +90,38 @@ Contents: [Rules](#rules) · [Principles](#principles) · [Tokens](#tokens) ·
 15. **Legend wherever colour codes tools.** Every page file that renders tool
     marks (`ToolBadge`, `ToolMark`, `.t-*`) also renders `<ToolLegend>`, unless it
     is listed with a reason in `LEGEND_EXEMPT` in the test. **[enforced]**
-16. **Meaning is never carried by colour alone.** Every coloured state also has
+16. **Glass has fallbacks.** `backdrop-filter` is only ever `var(--glass-blur-1|2|3)`
+    or `none`, only in `styles.css`; every rule that blurs is listed in the
+    `prefers-reduced-transparency` (no blur) and `forced-colors` (system colours)
+    fallbacks, and the token fallbacks turn the tiers solid without
+    `backdrop-filter`, for reduced transparency and for `prefers-contrast: more`.
+    Each token fallback lists all three theme selectors (`:root`,
+    `:root:not([data-theme="light"])`, `:root[data-theme="dark"]`) and comes after
+    the theme blocks, so it wins in light and dark; reduced transparency and more
+    contrast also set `--aurora: 0%`. **[enforced]**
+17. **Meaning is never carried by colour alone.** Every coloured state also has
     a word, a shape or an icon.
-17. **Check light and dark** for every visual change, at desktop width and at
+18. **Check light and dark** for every visual change, at desktop width and at
     390px wide, and attach screenshots to the PR.
 
 ## Principles
 
-- **Spectrum on an ink base.** Cool neutral greys, 1px hairlines, ink buttons,
-  links and navigation. Sections are divided by hairlines and whitespace rather
-  than boxed. Colour has three jobs: it says which **tool** a thing came from (the
+- **Calm spectrum, liquid glass, ink.** Cool neutral greys, ink buttons, links and
+  navigation, on a quiet ambient field. Sections are translucent glass panels
+  (ADR 0022 reverses Ink's "a card is a section under a hairline"). Colour has
+  three jobs: it says which **tool** a thing came from (the
   tool's own brand colour), it marks **status** (solid shapes in their own hues),
   and Afe's own **spectrum** marks Afe itself, focus and selection, live states,
   Afe's inferences and all-tools summaries.
 - **Anything multi-hue is Afe's; anything single-hue is a tool or a status.** No
   tool is multi-hue, so focus and selection can never be read as a tool.
 - **Every colour has a job, and a legend.** Wherever colour codes tools, the
-  `ToolLegend` names them. Colour is never decoration. Glows are rare: focus,
-  selection, live, and at most one attention item per page (the gap panel).
-- **Airy shell, compact data.** Page headers, forms and settings breathe; the
-  timeline, tables and matrix keep tight rows. 15px body, 14px dense rows,
+  `ToolLegend` names them. Colour is never decoration. Glows are rare: the focus
+  halo, a live pulse or running node, and (website) the hero's Afe tile. The
+  gradient is never a wash behind text and never a bar under a title.
+- **Space over density.** Generous page padding (64/56/96), 32px between panels,
+  52px rows, 40px controls, a 1200px content width. Show less above the fold and
+  put detail one click away (side panels, disclosures). 15px body, 14px rows,
   nothing below 12px, tabular numerals, monospace only for identifiers.
 - **Say what is known and how sure Afe is.** The UI never hides uncertainty;
   it shows it quietly and consistently ([Status language](#status-language)).
@@ -111,60 +136,131 @@ colour looks right.
 
 ### Colour roles
 
-| Token                                                     | Use for                                                                                    |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `--bg`                                                    | Page canvas                                                                                |
-| `--sidebar`                                               | Sidebar background                                                                         |
-| `--surface`                                               | Cards, tables, inputs, menus                                                               |
-| `--surface-2`                                             | Hover rows, subtle fills, code blocks, reconciled and backfilled rows                      |
-| `--surface-3`                                             | Pressed states                                                                             |
-| `--border`                                                | Default hairlines (cards, tables, dividers)                                                |
-| `--border-strong`                                         | Control borders (buttons, inputs), empty meter bars                                        |
-| `--text`                                                  | Primary text, titles                                                                       |
-| `--text-2`                                                | Secondary text (cell content, descriptions inside cards)                                   |
-| `--muted`                                                 | Labels, metadata, timestamps, placeholders (the third text level, ≥ 4.5:1)                 |
-| `--ink` / `--on-ink`                                      | Ink fills and the focus outline; text on ink                                               |
-| `--accent`                                                | Links and accent text: ink                                                                 |
-| `--accent-solid` / `--accent-solid-hover` / `--on-accent` | Primary button and filled-control fill (ink) and its text                                  |
-| `--accent-soft`                                           | Neutral selected backgrounds                                                               |
-| `--ok` / `--ok-text` / `--ok-bg`                          | Succeeded, healthy, certain: stroke (shapes, rules), text, tint                            |
-| `--warn` / `--warn-text` / `--warn-bg` / `--warn-border`  | Pending, degraded, observation gaps, probable (gold)                                       |
-| `--warn-fill`                                             | Bright yellow, only for warn tints, hatches and glows                                      |
-| `--bad` / `--bad-text` / `--bad-bg`                       | Failed, revoked, weak, conflict, alerts (crimson)                                          |
-| `--conf-*`                                                | Confidence ramp (see [Status language](#status-language))                                  |
-| `--<tool>` / `--<tool>-text` / `--<tool>-tile`            | A tool's brand colour: stroke (≥ 3:1), text (≥ 4.5:1), logo tile. Read through `.t-<tool>` |
-| `--t` / `--t-text` / `--t-tile`                           | Set by `.t-<tool>`; what tool marks, badges, legend entries and strokes read               |
-| `--sp-1`…`--sp-4` / `--spectrum`                          | Afe's spectrum (magenta, violet, blue, cyan): its five jobs only (rule 11)                 |
-| `--on-spectrum`                                           | The "a" on the Afe tile                                                                    |
-| `--tint` / `--glow-a` / `--aurora`                        | The only alphas for tints, glows and the page aurora                                       |
+| Token                                                     | Use for                                                                                      |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `--bg`                                                    | Page canvas                                                                                  |
+| `--sidebar`                                               | Sidebar background (`--glass-1`)                                                             |
+| `--surface`                                               | Inputs, the solid glass fallback, selected-cell fill                                         |
+| `--surface-2`                                             | Hover rows, subtle fills, code blocks, reconciled and backfilled rows                        |
+| `--surface-3`                                             | Pressed states                                                                               |
+| `--border`                                                | Default hairlines (cards, tables, dividers)                                                  |
+| `--border-strong`                                         | Control borders (buttons, inputs), empty meter bars                                          |
+| `--text`                                                  | Primary text, titles                                                                         |
+| `--text-2`                                                | Secondary text (cell content, descriptions inside cards)                                     |
+| `--muted`                                                 | Labels, metadata, timestamps, placeholders (the third text level, ≥ 4.5:1)                   |
+| `--ink` / `--on-ink`                                      | Ink fills and the focus outline; text on ink                                                 |
+| `--accent`                                                | Links and accent text: ink                                                                   |
+| `--accent-solid` / `--accent-solid-hover` / `--on-accent` | Primary button and filled-control fill (ink) and its text                                    |
+| `--accent-soft`                                           | Neutral selected backgrounds                                                                 |
+| `--ok` / `--ok-text` / `--ok-bg`                          | Succeeded, healthy, certain: stroke (shapes, rules), text, tint                              |
+| `--warn` / `--warn-text` / `--warn-bg` / `--warn-border`  | Pending, degraded, observation gaps, probable (gold)                                         |
+| `--warn-fill`                                             | Bright yellow, only for warn tints, hatches and glows                                        |
+| `--bad` / `--bad-text` / `--bad-bg`                       | Failed, revoked, weak, conflict, alerts (crimson)                                            |
+| `--conf-*`                                                | Confidence ramp (see [Status language](#status-language))                                    |
+| `--<tool>` / `--<tool>-text` / `--<tool>-tile`            | A tool's brand colour: stroke (≥ 3:1), text (≥ 4.5:1), logo tile. Read through `.t-<tool>`   |
+| `--t` / `--t-text` / `--t-tile`                           | Set by `.t-<tool>`; what tool marks, badges, legend entries and strokes read                 |
+| `--sp-1`…`--sp-4` / `--spectrum`                          | Afe's spectrum: `--spectrum` is violet → blue → cyan (`--sp-2..4`); five jobs only (rule 11) |
+| `--spectrum-mark`                                         | The four-stop iris with the soft orchid `--sp-1`: the Afe mark only                          |
+| `--glass-1` / `--glass-2` / `--glass-3` / `--glass-inset` | Glass fills: chrome, panels, overlays, chips inside glass (see [Glass](#glass))              |
+| `--glass-blur-*` / `--glass-border` / `--glass-edge`      | Blur per tier, the hairline, the specular top edge                                           |
+| `--glass-shadow` / `--glass-shadow-lift` / `--glass-pill` | Panel shadow, overlay and hover-lift shadow, the active nav pill and pressed segments        |
+| `--on-spectrum`                                           | The "a" on the Afe tile                                                                      |
+| `--tint` / `--glow-a` / `--aurora`                        | The only alphas for tints, glows and the ambient field                                       |
 
 Tools today: `github` (ink), `ghactions` (GitHub Actions blue `#2088FF`), `argocd`
 (orange-red `#FE6446`, deepened in light), `vercel` (ink), `terraform` (violet).
 
 ### Type, space, shape, depth, motion
 
-| Group          | Tokens                                                                                                                                                                                                                     |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Font families  | `--font` (Geist), `--mono` (Geist Mono)                                                                                                                                                                                    |
-| Font sizes     | `--fs-xs` 12px (counts, overlines) · `--fs-sm` 13px (badges, labels, meta, table heads) · `--fs-md` 14px (controls, dense rows) · `--fs-base` 15px (body) · `--fs-lg` 18px (section titles) · `--fs-xl` 30px (page titles) |
-| Line height    | `--lh` 1.55 (running text) · `--lh-dense` 1.45 (rows, cells, callouts) · `--lh-tight` 1.25 (headings)                                                                                                                      |
-| Spacing        | `--space-1` 4px · `--space-2` 8px · `--space-3` 12px · `--space-4` 16px · `--space-5` 24px · `--space-6` 32px · `--space-7` 48px (page padding)                                                                            |
-| Radius         | `--radius-pill` (buttons, nav items, chips, badges) · `--radius-sm` 8px (inputs) · `--radius` 12px (tables, callouts, inline forms) · `--radius-lg` 16px (dialogs, sign-in card)                                           |
-| Control height | `--control-h` 36px                                                                                                                                                                                                         |
-| Elevation      | None at rest (`--shadow-xs` and `--sheen` are transparent) · `--shadow-sm` (sign-in card, pressed theme switch) · `--shadow-md` (popovers, toasts) · glows only for focus, selection, live and one attention item          |
-| Motion         | `--dur` 120ms · `--ease`; respect `prefers-reduced-motion` (handled globally)                                                                                                                                              |
-| Layout         | `--dialog-w` (confirmation dialog width) · `--sidebar-w` · `--topbar-h` · `--sticky-top` (use for any `position: sticky` offset)                                                                                           |
+| Group         | Tokens                                                                                                                                                                                                                     |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Font families | `--font` (Geist), `--mono` (Geist Mono)                                                                                                                                                                                    |
+| Font sizes    | `--fs-xs` 12px (counts, overlines) · `--fs-sm` 13px (badges, labels, meta, table heads) · `--fs-md` 14px (controls, dense rows) · `--fs-base` 15px (body) · `--fs-lg` 18px (section titles) · `--fs-xl` 30px (page titles) |
+| Line height   | `--lh` 1.55 (running text) · `--lh-dense` 1.45 (rows, cells, callouts) · `--lh-tight` 1.25 (headings)                                                                                                                      |
+| Spacing       | `--space-1` 4px · `--space-2` 8px · `--space-3` 12px · `--space-4` 16px · `--space-5` 24px · `--space-6` 32px (between panels) · `--space-7` 48px · `--space-8` 64px (page top) · `--space-9` 96px (page bottom)           |
+| Radius        | `--radius-pill` (buttons, chips, badges) · `--radius-sm` 10px (inputs, nav items, matrix cells) · `--radius` 14px (callouts, inline forms) · `--radius-lg` 20px (panels, legend) · `--radius-xl` 28px (overlays, dialogs)  |
+| Sizes         | `--control-h` 40px · `--row-h` 52px (table and entity rows) · `--content-w` 1200px (`.page`)                                                                                                                               |
+| Elevation     | Glass: `--glass-shadow` (panels), `--glass-shadow-lift` (overlays, hover lift), `--glass-edge` and `--sheen` (the specular edge) · `--shadow-sm` (pressed segments) · `--shadow-ink` (primary button) · no glows at rest   |
+| Motion        | `--dur` 120ms · `--ease`; respect `prefers-reduced-motion` (handled globally)                                                                                                                                              |
+| Layout        | `--dialog-w` (confirmation dialog width) · `--sidebar-w` · `--topbar-h` · `--sticky-top` (use for any `position: sticky` offset)                                                                                           |
 
-Prefer the spacing and size tokens for new CSS. Some older page rules still
-use literal `rem` values; convert them when you touch those rules.
+Prefer the spacing and size tokens for new CSS. Spacing and size tokens are in px:
+the root font is 15px (`--fs-base`), so `rem` would render them at 15/16 of the
+scale. Some older page rules still use literal `rem` values; convert them to the
+tokens (or px) when you touch those rules.
+
+## Glass
+
+Liquid glass (ADR 0022), at option C, "strong" (D-0050): clear, lit layers over one
+static ambient field (`body::before`: violet top left, cyan top right, a fainter blue
+bottom right, at `--aurora` 30%, radii scaled by `--aurora-spread` 1.4). Data never
+sits on the field directly.
+
+| Token                | Light                                   | Dark                            |
+| -------------------- | --------------------------------------- | ------------------------------- |
+| `--glass-1/2/3`      | white .48 / .44 / .64                   | dark surface .46 / .48 / .78    |
+| `--glass-inset`      | white .35                               | white .07                       |
+| `--glass-blur-1/2/3` | 8 / 12 / 6 px, 200% saturation          | 8 / 12 / 10 px, 200% saturation |
+| `--glass-border`     | white .75 (the lit rim)                 | white .14                       |
+| `--glass-edge`       | top and left specular lines, inner glow | the same, dimmer                |
+| `--glass-pill`       | white .72                               | white .11                       |
+| `--aurora`           | 30%                                     | 30%                             |
+
+Overlays are denser than option C's mock-up (.50 / .64): a popover's short blur over
+the solid ink production chip left secondary text at 3.4:1 (light) and 4.3:1 (dark) in
+the browser, so `--glass-3` is .64 / .78. The glass is clear, so the text tokens are set
+for its worst case (rule 9): light
+`--muted` `#505865` and `--text-2` `#3D4554`, darker status and tool text; dark
+`--muted` `#A0A7B5` and `--text-2` `#B8BFCC`.
+
+A solid ink element larger than the overlay's blur (the production chip, a primary
+button) leaves almost all of its ink under the text: QA measured about 96% under the
+light popover (AFE-133 F3). Inside floating overlays, secondary and muted text therefore
+use one darker (light) or lighter (dark) step, `--overlay-text-2` and `--overlay-muted`
+(light `#343B48`, dark `#D0D5DD`), set on the overlay selectors. The two levels are one
+colour there; size and weight carry the hierarchy, and body text stays `--text`. The
+dark overlay fill is .78 because the white `--sheen` across the top of a dark overlay
+also lifts the glass towards light text. A white `--glass-border` would vanish
+on a solid card, so the solid fallbacks swap it for Ink's `--border` (no
+`backdrop-filter`, reduced transparency) or `--border-strong` (more contrast).
+
+| Tier      | Used for                                                                | Selectors in `styles.css`                                                                |
+| --------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| 1 chrome  | Sidebar, tool legend, sticky day headings, toolbars                     | `.glass-1`, `.sidebar`, `.legend::before`, `.day-heading`                                |
+| 2 panel   | Cards, tables, the timeline, the matrix, connect cards, journey lanes   | `.glass-2`, `.card`, `.table-wrap`, `.events`, `.connect-card`                           |
+| 3 overlay | Dialogs, menus, popovers, the history side panel, toasts, the auth card | `.glass-3`, `.toast`, `.legend-pop`, `.gap-pop`, `.operation-dialog`, `.card.login-card` |
+| inset     | Chips, legend pills, segmented controls and hover fills inside glass    | `--glass-inset` (never text on inset over the bare field)                                |
+
+- A page part takes a tier with the class (`className="env-scroll glass-2"`); never
+  write `backdrop-filter` in page CSS (rule 16).
+- Inside a panel, tables and lists join the panel (`.card .table-wrap` has no second
+  blur). At most three blurred layers on a screen; never blur rows or cells.
+- An element with a `backdrop-filter` is the backdrop root of everything inside it,
+  so an overlay nested in blurred chrome cannot blur the page under it. Chrome that
+  holds an overlay paints its glass on `::before` instead (the legend and its "Key"
+  popover).
+- Fallbacks: no `backdrop-filter` support, `prefers-reduced-transparency` and
+  `prefers-contrast: more` turn the tiers into the solid surface, in both themes;
+  the last two also switch the ambient field off. `forced-colors` paints them in
+  system colours. The fallback is the Ink look with the new space.
+- Status text inside a floating overlay (popover, menu, dialog) sits on its own solid
+  tile, like the tool badges: the "Alert open" tag (`.alert-tag`, on `--bad-bg`) and
+  the destructive button (`.btn-danger`, on `--surface`). On bare overlay glass a solid
+  ink element underneath would pull a status colour to about 3:1. **[enforced]**
+- Secondary and muted text inside a floating overlay use `--overlay-text-2` and
+  `--overlay-muted` (set on `.glass-3`, `.toast`, `.legend-pop`, `.gap-pop`,
+  `.operation-dialog`). **[enforced]**
+- Under `prefers-contrast: more` the tiers are solid, so the blur is switched off too.
+- Hover lift (2px and `--glass-shadow-lift`, `.connect-card`) is off under reduced
+  motion.
 
 ## Typography
 
 - **Geist** for all UI text. **Geist Mono** only for identifiers: commit
   SHAs, image references, event types (`deployment.created`), times in
   timelines, rule expressions. Never for prose or labels.
-- Page title: `h1` (`--fs-xl`, weight 650, -0.035em), with the spectrum title
-  accent under it inside `.page-header` (`.h-acc` elsewhere). Section title: `h2` (`--fs-lg`).
+- Page title: `h1` (`--fs-xl`, weight 600, -0.025em), with no accent under it
+  (ADR 0022 removed the title bar) and a one-line lede. Section title: `h2` (`--fs-lg`).
   Card title: `h2` (or a first-child `h3`) inside `.card`, shown at `--fs-lg`;
   later `h3`s in a card are subsections at `--fs-base`.
 - Body text has no negative letter spacing; only headings are tightened.
@@ -173,8 +269,8 @@ use literal `rem` values; convert them when you touch those rules.
   `--text-2`. There is no colour lighter than `--muted` for text.
 - Never set a font size below `--fs-xs` (12px), and use the size tokens, not
   literal `rem`/`px` font sizes.
-- Table headers and day headings: `--fs-sm`, sentence case, `--muted`. No
-  uppercase overlines.
+- Table headers: `--fs-xs`, medium, `--muted`, 44px tall; day headings: `--fs-sm`
+  on a chrome-glass pill. Sentence case; no uppercase overlines.
 - Numbers that line up (tables, times, counts): `font-variant-numeric:
 tabular-nums` (already on `.table`, `.row-time`).
 - Sentence case everywhere ("Add a connection", not "Add A Connection"); no
@@ -203,11 +299,14 @@ Every page follows this structure:
 </div>
 ```
 
-- `<main>` draws the page aurora (a faint spectrum wash fading out within 260px)
-  behind the page header. Do not put data in the first 260px without a surface.
-- Wide data pages may widen `.page` with a page class (see `.page.env-page`,
-  `.page.journey-page`).
-- Group content in `.card`s: a section under a hairline, not a box. Start a
+- `body::before` draws the ambient field behind the whole app. Do not put data on
+  it without a glass panel.
+- `.page` is `--content-w` (1200px) wide with 64/56/96px padding. Wide data pages may
+  widen it with a page class (see `.page.env-page`, 1440px, and `.page.journey-page`).
+- The header's right side holds the page's meta (for example "Updated 2 min ago ·
+  5 services"), a compact status such as `<GapBanners compact>` (the "N gaps" pill
+  that opens the gap panel as an overlay) and the page actions.
+- Group content in `.card`s: glass panels, 28/32px padding, 32px apart. Start a
   section with `SectionHead` (title, optional count and hint, and the section's
   main action on the right). Two sections side by side: `.grid-2`.
 - Back links sit above the `h1`: `<Link to="/events">← Events</Link>`.
@@ -221,26 +320,26 @@ Every page follows this structure:
 
 Use these instead of re-creating their markup.
 
-| Component                                                                    | Use for                                                                                                                                                                                                                                                                                                                           |
-| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Loading`                                                                    | Any loading state (`role="status"`, spinner)                                                                                                                                                                                                                                                                                      |
-| `ErrorBox`                                                                   | Any failed request; pass `onRetry` when retrying makes sense                                                                                                                                                                                                                                                                      |
-| `Empty`                                                                      | Empty states; pass `icon={icons.x}` for first-run screens                                                                                                                                                                                                                                                                         |
-| `KeyValue`                                                                   | Label/value details (`.kv`); never a bare `<dl>`                                                                                                                                                                                                                                                                                  |
-| `GapBanners`                                                                 | Open observation gaps on any page that shows observed data                                                                                                                                                                                                                                                                        |
-| `ToolBadge`                                                                  | Naming a source tool: logo tile plus name, in the tool's colour                                                                                                                                                                                                                                                                   |
-| `ToolLegend`                                                                 | The sticky legend under the page header wherever colour codes tools; pass `connections` (source and status) when the page has loaded them, or `sources` for the tools on screen, and `keys` for the page's own keys. It counts only tools with an active connection; others on screen show as `.lg-off` with the reason (AFE-119) |
-| `OutcomeBadge`, `HealthBadge`, `StatusBadge`, `MethodBadge`                  | Event outcome, connection health, connection status, observation method                                                                                                                                                                                                                                                           |
-| `StatusWord`, `StatusMark`                                                   | Any other status: solid shape plus word (`tone` ok, warn, bad, wait, idle, live)                                                                                                                                                                                                                                                  |
-| `ProvenancePill`                                                             | Whether Afe inferred a value (spectrum dot, "inferred", confidence) or a person set it ("set by …")                                                                                                                                                                                                                               |
-| `LiveIndicator`                                                              | "Afe is watching this happen now" (spectrum pulse)                                                                                                                                                                                                                                                                                |
-| `ConfidenceBadge`, `CertaintyBadge`, `KindBadge`, `GapFlagBadges`, `TimeAgo` | Placement confidence, kind, gap flags and relative times                                                                                                                                                                                                                                                                          |
-| `ScopeNotice`                                                                | Notice that a view is limited to the user's permissions                                                                                                                                                                                                                                                                           |
-| `SectionHead`                                                                | A section's title, optional count and hint, and its main action                                                                                                                                                                                                                                                                   |
-| `OperationDialog` (`OperationDialog.tsx`)                                    | Operation review and confirmation in a native modal                                                                                                                                                                                                                                                                               |
-| `useToast` (`toast.tsx`)                                                     | Confirming an action the user just took (see [Patterns](#patterns))                                                                                                                                                                                                                                                               |
-| `icons.*`, `BrandMark`, `ToolMark`                                           | 16px Lucide line icons (`aria-hidden`), the Afe wordmark (spectrum dot) and tool logos (`tile` puts one on its brand tile)                                                                                                                                                                                                        |
-| `useAsync`, `useDocumentTitle`                                               | Data loading with abort; the tab title (`"Title · Afe"`)                                                                                                                                                                                                                                                                          |
+| Component                                                                    | Use for                                                                                                                                                                                                                                                                                                                                                                          |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Loading`                                                                    | Any loading state (`role="status"`, spinner)                                                                                                                                                                                                                                                                                                                                     |
+| `ErrorBox`                                                                   | Any failed request; pass `onRetry` when retrying makes sense                                                                                                                                                                                                                                                                                                                     |
+| `Empty`                                                                      | Empty states; pass `icon={icons.x}` for first-run screens                                                                                                                                                                                                                                                                                                                        |
+| `KeyValue`                                                                   | Label/value details (`.kv`); never a bare `<dl>`                                                                                                                                                                                                                                                                                                                                 |
+| `GapBanners`                                                                 | Open observation gaps on any page that shows observed data; `compact` renders the "N gaps" header pill that opens the same panel as an overlay (Environments)                                                                                                                                                                                                                    |
+| `ToolBadge`                                                                  | Naming a source tool: logo tile plus name, in the tool's colour                                                                                                                                                                                                                                                                                                                  |
+| `ToolLegend`                                                                 | The sticky legend under the page header wherever colour codes tools; pass `connections` (source and status) when the page has loaded them, or `sources` for the tools on screen, and `keys` for the page's own keys (shown with Afe's key behind the "Key" button). It counts only tools with an active connection; others on screen show as `.lg-off` with the reason (AFE-119) |
+| `OutcomeBadge`, `HealthBadge`, `StatusBadge`, `MethodBadge`                  | Event outcome, connection health, connection status, observation method                                                                                                                                                                                                                                                                                                          |
+| `StatusWord`, `StatusMark`                                                   | Any other status: solid shape plus word (`tone` ok, warn, bad, wait, idle, live)                                                                                                                                                                                                                                                                                                 |
+| `ProvenancePill`                                                             | Whether Afe inferred a value (spectrum dot, "inferred", confidence) or a person set it ("set by …")                                                                                                                                                                                                                                                                              |
+| `LiveIndicator`                                                              | "Afe is watching this happen now" (spectrum pulse)                                                                                                                                                                                                                                                                                                                               |
+| `ConfidenceBadge`, `CertaintyBadge`, `KindBadge`, `GapFlagBadges`, `TimeAgo` | Placement confidence, kind, gap flags and relative times                                                                                                                                                                                                                                                                                                                         |
+| `ScopeNotice`                                                                | Notice that a view is limited to the user's permissions                                                                                                                                                                                                                                                                                                                          |
+| `SectionHead`                                                                | A section's title, optional count and hint, and its main action                                                                                                                                                                                                                                                                                                                  |
+| `OperationDialog` (`OperationDialog.tsx`)                                    | Operation review and confirmation in a native modal                                                                                                                                                                                                                                                                                                                              |
+| `useToast` (`toast.tsx`)                                                     | Confirming an action the user just took (see [Patterns](#patterns))                                                                                                                                                                                                                                                                                                              |
+| `icons.*`, `BrandMark`, `ToolMark`                                           | 16px Lucide line icons (`aria-hidden`), the Afe wordmark (spectrum dot) and tool logos (`tile` puts one on its brand tile)                                                                                                                                                                                                                                                       |
+| `useAsync`, `useDocumentTitle`                                               | Data loading with abort; the tab title (`"Title · Afe"`)                                                                                                                                                                                                                                                                                                                         |
 
 ### CSS classes (`styles.css`)
 
@@ -258,9 +357,10 @@ Use these instead of re-creating their markup.
 | Badges           | `.badge` + a modifier from [Status language](#status-language)                                                                                                                                                                                                                                                          |
 | Text             | `.muted` · `.small` · `.lede` · `.mono-title` · `.hash` · `.sr-only`                                                                                                                                                                                                                                                    |
 | Navigation cards | `.connect-buttons` / `.connect-card`                                                                                                                                                                                                                                                                                    |
-| Tools            | `.t-<tool>` (sets `--t*`) · `.tm` (logo tile) · `.tool-badge` · `.tool-mark` · `.legend` / `.lg` / `.lg-off` + `.lg-state` (not observing) / `.lg-sw` / `.legend-keys` / `.key-sp` / `.key-gap` · `.dim` (faded by the legend)                                                                                          |
+| Tools            | `.t-<tool>` (sets `--t*`) · `.tm` (logo tile) · `.tool-badge` · `.tool-mark` · `.legend` (one line of chrome glass) / `.lg` / `.lg-off` + `.lg-state` (not observing) / `.lg-sw` / `.legend-keys` (inside the "Key" overlay) / `.key-sp` / `.key-gap` · `.dim` (faded by the legend)                                    |
 | Status shapes    | `.si` (solid disc) · `svg.tri` (solid warn triangle) · `.spin` (spectrum in-progress ring) · `.s-ok` / `.s-warn` / `.s-bad` / `.s-wait` / `.s-idle` / `.s-live` (set `--s`, `--s-text`)                                                                                                                                 |
-| Afe              | `.live` + `.pulse` · `.prov` + `.inf-dot` / `.prov-set` · `.h-acc` (title accent outside `.page-header`) · `.avatar` (spectrum ring)                                                                                                                                                                                    |
+| Afe              | `.live` + `.pulse` · `.prov` + `.inf-dot` / `.prov-set` · `.avatar` (1.5px spectrum ring)                                                                                                                                                                                                                               |
+| Glass            | `.glass-1` / `.glass-2` / `.glass-3` (see [Glass](#glass)) · `.legend-key` + `.legend-pop` (the legend's "Key" disclosure) · `.gap-pill-wrap` / `.gap-pill` / `.gap-pop` (`GapBanners compact`)                                                                                                                         |
 | Shell            | `.theme-switch` (System / Light / Dark, `aria-pressed`) in the sidebar account area                                                                                                                                                                                                                                     |
 
 ## Status language
@@ -289,8 +389,8 @@ encodings, the same way on every page.
   wins over Afe's guess.
 - **Live** (`LiveIndicator`, the in-progress ring): Afe's spectrum, never ok-green.
 - **Observation gaps:** the loud form is `GapBanners`, one panel per page, at
-  the top, with a warn edge and a soft yellow glow (the page's one attention
-  item). The per-item form is `.gap-badge`: a solid triangle and the word on a
+  the top, with a warn edge and a faint yellow ring (no glow), or the compact
+  "N gaps" pill in the page header. The per-item form is `.gap-badge`: a solid triangle and the word on a
   faint yellow tint, e.g. "possibly stale". Never hatch, stripe or fill whole
   rows or cells for a gap.
 - **Late observation:** `.row-reconciliation` and `.row-backfill` mark rows with a

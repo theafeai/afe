@@ -1,6 +1,8 @@
 # ADR 0021: Spectrum design language
 
-- Status: Accepted
+- Status: Accepted. Superseded in part by
+  [ADR 0022](0022-spectrum-calm-liquid-glass.md): decisions 5, 5.1, 6 and 7 and the
+  website addendum, as listed there
 - Date: 2026-11-23
 - Decided by: the product owner, after reviewing three directions and three revisions of
   the chosen one

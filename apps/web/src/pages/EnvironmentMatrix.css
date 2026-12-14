@@ -1,7 +1,7 @@
 /* Environment matrix (AFE-24). All colours, including the confidence scale,
    are tokens in styles.css (ADR 0009). */
 .page.env-page {
-  max-width: 1600px;
+  max-width: 1440px;
 }
 
 .env-sr {
@@ -22,37 +22,40 @@
   color: var(--warn-text);
   border-color: var(--warn-border);
 }
-.badge.env-inconsistent,
 .badge.env-current {
   color: var(--accent);
   border-color: color-mix(in srgb, var(--accent) 35%, transparent);
   background: var(--accent-soft);
 }
 
-/* Page furniture */
-.env-freshness {
-  margin: 0 0 0.75rem;
+/* Page furniture: freshness on the header's right, next to the gap pill (ADR 0022). */
+.env-head-side {
+  gap: var(--space-3);
+}
+.env-meta {
+  color: var(--muted);
+  font-size: var(--fs-sm);
 }
 .env-seq {
   font-family: var(--mono);
 }
 .env-summary {
-  margin: 0 0 0.75rem;
+  margin: var(--space-2) 0 0;
 }
 .env-legend {
-  margin-top: 1rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 0.6rem 0.9rem;
+  margin-top: var(--space-5);
 }
 .env-legend summary {
-  cursor: pointer;
-  font-weight: 550;
-  font-size: var(--fs-md);
+  color: var(--muted);
+  font-weight: 500;
+  font-size: var(--fs-sm);
 }
 .env-legend .kv {
-  margin-top: 0.6rem;
+  margin-top: var(--space-3);
+  padding: var(--space-5) var(--space-6);
+}
+.env-legend .kv p {
+  margin: 0;
 }
 .env-legend .badge {
   margin: 0.1rem 0;
@@ -100,34 +103,34 @@
 .env-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
+  gap: var(--space-5);
   align-items: start;
 }
 @media (min-width: 1100px) {
   .env-layout-open {
-    grid-template-columns: minmax(0, 1fr) minmax(22rem, 32rem);
+    grid-template-columns: minmax(0, 1fr) minmax(22rem, 30rem);
   }
   .env-layout-open .env-panel {
     position: sticky;
-    top: calc(var(--sticky-top) + 1rem);
-    max-height: calc(100vh - var(--sticky-top) - 2rem);
+    top: calc(var(--sticky-top) + var(--space-4));
+    max-height: calc(100vh - var(--sticky-top) - var(--space-6));
     overflow-y: auto;
   }
 }
 
-/* The matrix: horizontal scroll with a sticky first column */
+/* The matrix: one glass panel (.glass-2), horizontal scroll with a sticky first
+   column, rows ruled by hairlines only. Column widths are set on the table (px, see
+   Matrix): 152px for services and 182px per environment, so five environments fit
+   at 1440. */
 .env-scroll {
   position: relative;
   overflow-x: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow-xs);
   min-width: 0;
 }
 .env-matrix {
   border-collapse: separate;
   border-spacing: 0;
+  table-layout: fixed;
   width: 100%;
   font-size: var(--fs-md);
 }
@@ -140,45 +143,45 @@
 }
 .env-matrix th,
 .env-matrix td {
-  border-bottom: 1px solid var(--border);
-  border-right: 1px solid var(--border);
-  vertical-align: top;
+  border-bottom: 1px solid var(--glass-border);
+  vertical-align: middle;
   text-align: left;
-}
-.env-matrix tr > :last-child {
-  border-right: none;
 }
 .env-matrix tbody tr:last-child > * {
   border-bottom: none;
 }
 .env-matrix thead th {
-  background: var(--surface);
-  padding: 0.6rem 0.8rem;
-  font-size: var(--fs-md);
-  min-width: 13rem;
+  height: 48px;
+  padding: 0 calc(var(--space-4) + var(--space-1));
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  white-space: nowrap;
 }
-.env-col-name,
+.env-col-name {
+  display: inline-flex;
+  color: var(--text);
+  font-weight: 550;
+}
 .env-row-name {
   font-weight: 600;
 }
+/* The sticky Service column is solid (the panel's own surface), with a hairline on
+   its right: cells scrolled under it are hidden, never shown faded through it. */
 .env-matrix .env-corner,
 .env-matrix .env-rowhead {
   position: sticky;
   left: 0;
   z-index: 1;
-  min-width: 9rem;
-  max-width: 14rem;
-  box-shadow: 1px 0 0 var(--border);
+  background: var(--surface);
+  box-shadow: inset -1px 0 0 var(--glass-border);
 }
 .env-matrix .env-corner {
   z-index: 2;
-  color: var(--muted);
-  font-size: var(--fs-sm);
-  font-weight: 500;
+  width: 152px;
 }
 .env-rowhead {
-  background: var(--surface);
-  padding: 0.75rem 0.8rem;
+  padding: var(--space-4) calc(var(--space-4) + var(--space-1));
   overflow-wrap: anywhere;
 }
 .env-unmapped-hint {
@@ -186,67 +189,125 @@
   font-weight: 400;
   color: var(--muted);
   margin-top: 0.2rem;
+  white-space: normal;
 }
 .env-row-unmapped .env-rowhead,
 .env-matrix thead th.env-unmapped,
 .env-row-unmapped td {
-  background: var(--surface-2);
+  background: var(--glass-inset);
 }
 .env-empty {
   color: var(--muted);
-  padding: 0.6rem 0.7rem;
-  text-align: center !important;
-  vertical-align: middle !important;
+  padding: var(--space-5) var(--space-6);
+  font-size: var(--fs-sm);
 }
 .env-empty:focus-visible {
   outline-offset: -3px;
 }
 
-/* One cell: the live identifier leads; confidence is the badge's glyph. */
+/* One cell, two lines (ADR 0022, D-0044): the live identifier and one certainty badge,
+   then since when, the kind when it is not a plain deploy, and the source tool, whose
+   brand stroke is the cell's 3px rail (.t-<tool> sets --t). */
 .env-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  width: 100%;
-  min-height: 100%;
-  padding: 0.75rem 0.8rem;
-  border: none;
+  position: relative;
+  display: grid;
+  align-content: center;
+  gap: var(--space-1);
+  width: calc(100% - 2 * var(--space-1));
+  min-height: 64px;
+  margin: var(--space-1);
+  padding: var(--space-3) var(--space-2) var(--space-3) 18px;
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-2);
   font: inherit;
   text-align: left;
+  overflow: hidden;
   cursor: pointer;
   transition: background var(--dur) var(--ease);
 }
+.env-cell::before {
+  content: "";
+  position: absolute;
+  left: var(--space-2);
+  top: var(--space-4);
+  bottom: var(--space-4);
+  width: 3px;
+  border-radius: 2px;
+  background: var(--t, var(--muted));
+}
 .env-cell:hover {
-  background: var(--surface-2);
+  background: var(--glass-inset);
 }
 .env-cell:focus-visible {
-  outline-offset: -3px;
-}
-.env-cell > span {
-  display: block;
+  outline-offset: -2px;
 }
 .env-cell-what {
-  color: var(--muted);
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  white-space: nowrap;
 }
 .env-cell-what code {
-  font-size: var(--fs-base);
-  font-weight: 600;
+  flex: none;
+  font-size: var(--fs-md);
+  font-weight: 550;
   color: var(--text);
-  letter-spacing: -0.01em;
 }
-.env-cell .env-cell-badges,
-.env-cell .env-cell-flags {
+.env-cell-what .badge {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  gap: var(--space-1);
+  height: 20px;
+  padding-right: 0;
+  font-size: var(--fs-xs);
+}
+/* The flag mark: the gap badge's solid warn triangle on its own (shape from styles.css). */
+.env-flag {
+  display: inline-block;
+  vertical-align: -1px;
+}
+.env-cell-since .env-flag {
+  flex: none;
+  margin-right: 2px;
+}
+.env-cell-since {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
-}
-.env-cell-note {
+  flex-wrap: nowrap;
+  min-width: 0;
+  white-space: nowrap;
+  align-items: center;
+  gap: 0 var(--space-1);
   color: var(--muted);
   font-size: var(--fs-sm);
-  overflow-wrap: anywhere;
 }
+/* The kind gives way first; the age and the tool's name are never cut off. */
+.env-cell-since time {
+  flex: none;
+}
+.env-cell-kind {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.env-cell-since .badge.kind {
+  display: inline;
+  height: auto;
+  padding: 0;
+  border: 0;
+  font-size: var(--fs-sm);
+}
+.env-cell-tool {
+  flex: none;
+  color: var(--t-text, var(--text-2));
+  font-weight: 550;
+}
+.env-cell-note,
 .env-cell-target {
   overflow-wrap: anywhere;
 }
@@ -256,18 +317,13 @@
   padding: 0;
 }
 .env-matrix td.env-cellwrap > .env-cell {
-  height: 100%;
+  height: calc(100% - 2 * var(--space-1));
 }
-/* Selection is Afe's (ADR 0021 decision 6): a spectrum border with a two-hue glow. */
+/* Selection is Afe's (ADR 0022): a 1.5px spectrum ring on a solid fill, no glow. */
 .env-cellwrap[aria-selected="true"] > .env-cell {
-  border: 1.5px solid transparent;
-  border-radius: var(--radius-sm);
   background:
     linear-gradient(var(--surface), var(--surface)) padding-box,
     var(--spectrum) border-box;
-  box-shadow:
-    -10px 6px 26px -14px var(--sp-2),
-    10px 6px 26px -14px var(--sp-4);
 }
 
 /* History panel */
@@ -360,11 +416,12 @@
 
 @media (max-width: 640px) {
   .env-matrix thead th {
-    min-width: 11rem;
+    padding: 0 var(--space-3);
   }
-  .env-matrix .env-corner,
+  .env-matrix .env-corner {
+    width: 112px;
+  }
   .env-matrix .env-rowhead {
-    min-width: 6.5rem;
-    max-width: 8rem;
+    padding: var(--space-3);
   }
 }
