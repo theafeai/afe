@@ -539,6 +539,53 @@ describe(`design system (${DOC})`, () => {
     }
   });
 
+  describe("rule 9: status text in a floating overlay sits on a solid tile (AFE-133 QA F1, F2)", () => {
+    // A popover, menu or dialog floats over content, and its clear glass lets a solid
+    // ink element show through (rule 9 (c)). Status colours lose AA there (about 3:1 in
+    // light), so status text inside these overlays sits on its own solid tile, like the
+    // tool badges, and the tile alone decides its contrast.
+    const OVERLAY_STATUS: [string, string][] = [
+      [".alert-tag", "bad"], // "Alert open" in the gaps popover
+      [".btn-danger", "bad"], // the destructive action in confirmation dialogs
+    ];
+    const FLOATING = /\.(?:gap-pop|legend-pop|operation-dialog|toast|[\w-]*-menu)\b/;
+    const css = stylesCss.replace(/\/\*[\s\S]*?\*\//g, "");
+    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
+      selectors: m[1]!.split(",").map((x) => x.trim()),
+      body: m[2]!,
+    }));
+    const solid = (tone: string) =>
+      new RegExp(`background\\s*:\\s*var\\(--(?:${tone}-bg|surface)\\)`);
+    it("each overlay status selector paints a solid tile", () => {
+      const failures: string[] = [];
+      for (const [sel, tone] of OVERLAY_STATUS) {
+        const own = rules.filter((r) => r.selectors.includes(sel));
+        if (!own.some((r) => solid(tone).test(r.body)))
+          failures.push(`${sel}: needs background: var(--${tone}-bg) or var(--surface)`);
+      }
+      // Any other status text written for a floating overlay needs a tile too (icons
+      // are graphics, held to 3:1 by rule 9's strokes).
+      for (const r of rules)
+        for (const sel of r.selectors) {
+          const tone = /color\s*:\s*var\(--(ok|warn|bad)-text\)/.exec(r.body)?.[1];
+          if (tone && FLOATING.test(sel) && !/icon/.test(sel) && !solid(tone).test(r.body))
+            failures.push(`${sel}: status text on bare overlay glass; give it a solid tile`);
+        }
+      expect(failures, `Status text in overlays needs a solid tile (${DOC}, rule 9)`).toEqual([]);
+    });
+    for (const [name, theme] of THEMES) {
+      it(`${name} theme: the tile holds a clear margin over AA`, () => {
+        const failures: string[] = [];
+        for (const tone of new Set(OVERLAY_STATUS.map(([, t]) => t)))
+          for (const tile of [`--${tone}-bg`, "--surface"]) {
+            const r = pair(theme, `--${tone}-text`, tile);
+            if (r < 4.6) failures.push(`--${tone}-text on ${tile}: ${r.toFixed(2)}:1`);
+          }
+        expect(failures, `Status tiles below 4.6:1 (${DOC}, rule 9)`).toEqual([]);
+      });
+    }
+  });
+
   it("glass: blur only through --glass-blur-*, with every fallback in place (ADR 0022)", () => {
     const failures: string[] = [];
     // 1. Blur is a token, and only the shared tiers in styles.css blur.
@@ -579,7 +626,9 @@ describe(`design system (${DOC})`, () => {
             .flatMap((m) => m[1]!.split(",").map((x) => x.trim().replace(/\s+/g, " "))),
         ),
       );
-    const reduced = atBlocks(/@media \(prefers-reduced-transparency: reduce\)/);
+    const reduced = atBlocks(
+      /@media \(prefers-reduced-transparency: reduce\)(?:, \(prefers-contrast: more\))?/,
+    );
     const forced = atBlocks(/@media \(forced-colors: active\)/);
     const noBlur = selectorsWith(reduced, /backdrop-filter\s*:\s*none/);
     const canvas = selectorsWith(forced, /background\s*:\s*Canvas/);

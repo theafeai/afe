@@ -514,8 +514,9 @@ body::before {
   border-radius: var(--radius);
 }
 /* Fallbacks (the token half is in the token section): no blur when the person asks for
-   less transparency, and system colours in forced-colours mode. */
-@media (prefers-reduced-transparency: reduce) {
+   less transparency or more contrast (the tiers are solid then), and system colours
+   in forced-colours mode. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .glass-1,
   .sidebar,
   .legend::before,
@@ -1253,6 +1254,8 @@ main {
   background: var(--accent-solid);
 }
 .btn-danger {
+  /* Solid under the danger text, so dialog glass never decides its contrast (QA F2). */
+  background: var(--surface);
   color: var(--bad-text);
 }
 .btn-danger:hover {
@@ -1583,9 +1586,22 @@ legend {
   border-color: var(--border-strong);
   background: var(--surface-2);
 }
+/* Status text in an overlay sits on its own solid tile, like the tool badges: the
+   overlay glass is clear enough that a solid ink element under it would pull the
+   status colour below AA (AFE-133 QA F1). */
 .alert-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 1.25rem;
+  padding: 0 0.5rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid color-mix(in srgb, var(--bad) 35%, var(--border));
+  background: var(--bad-bg);
   color: var(--bad-text);
+  font-size: var(--fs-xs);
   font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
 }
 .state {
   color: var(--muted);

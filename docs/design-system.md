@@ -233,6 +233,11 @@ on a solid card, so the solid fallbacks swap it for Ink's `--border` (no
   `prefers-contrast: more` turn the tiers into the solid surface, in both themes;
   the last two also switch the ambient field off. `forced-colors` paints them in
   system colours. The fallback is the Ink look with the new space.
+- Status text inside a floating overlay (popover, menu, dialog) sits on its own solid
+  tile, like the tool badges: the "Alert open" tag (`.alert-tag`, on `--bad-bg`) and
+  the destructive button (`.btn-danger`, on `--surface`). On bare overlay glass a solid
+  ink element underneath would pull a status colour to about 3:1. **[enforced]**
+- Under `prefers-contrast: more` the tiers are solid, so the blur is switched off too.
 - Hover lift (2px and `--glass-shadow-lift`, `.connect-card`) is off under reduced
   motion.
 

@@ -567,7 +567,12 @@ export function GapBanners({
           {formatRelative(c.health.openGap!.startedAt)}; {gapReason(c.health.openGap!.reason)}).
           Events from that period will be backfilled when the connection recovers.{" "}
           <Link to={`/connections/${c.id}`}>Connection details</Link>
-          {c.alert && <span className="alert-tag"> · Alert open</span>}
+          {c.alert && (
+            <>
+              {" · "}
+              <span className="alert-tag">Alert open</span>
+            </>
+          )}
         </div>
       </section>
     );
@@ -592,7 +597,12 @@ export function GapBanners({
               <span className="gap-why">
                 {gapReason(c.health.openGap!.reason)} · since {since(c)} (
                 {formatRelative(c.health.openGap!.startedAt)})
-                {c.alert && <span className="alert-tag"> · Alert open</span>}
+                {c.alert && (
+                  <>
+                    {" · "}
+                    <span className="alert-tag">Alert open</span>
+                  </>
+                )}
               </span>
               <Link to={`/connections/${c.id}`}>Details</Link>
             </li>
