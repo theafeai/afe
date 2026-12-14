@@ -53,8 +53,11 @@ Contents: [Rules](#rules) · [Principles](#principles) · [Tokens](#tokens) ·
    `--warn`, `--bad`) is ≥ 3:1 on all three surfaces in both themes, and `--muted`
    keeps ≥ 4.5:1 on the densest point of the ambient field. Every text token
    (`--text`, `--text-2`, `--muted`, status and tool text) keeps ≥ 4.5:1 on every
-   glass tier, composited over the field and over a "busy" backdrop (the field plus
-   15% text), and glass fills stay at or above .72 (light) and .68 (dark).
+   glass tier, composited over each light of the field at its densest, and chrome
+   and overlay tiers also over a "busy" backdrop (a panel over the field carrying
+   15% text), and overlays over a solid ink element (80% of the ink left under
+   the blur) keep `--text` and `--text-2` at 4.5:1. Glass fills stay at or above
+   option C's .44 (light) and .46 (dark) (D-0050).
    **[enforced]**
 10. **Every tool is complete.** Each logo in `TOOL_PATHS` (`icons.tsx`) has
     `--<tool>`, `--<tool>-text` and `--<tool>-tile` in light and dark and a
@@ -187,9 +190,29 @@ tokens (or px) when you touch those rules.
 
 ## Glass
 
-Liquid glass (ADR 0022): translucent, blurred, light-catching layers over one quiet
-ambient field (`body::before`: violet top left, cyan top right, a fainter blue bottom
-right, at `--aurora`). Data never sits on the field directly.
+Liquid glass (ADR 0022), at option C, "strong" (D-0050): clear, lit layers over one
+static ambient field (`body::before`: violet top left, cyan top right, a fainter blue
+bottom right, at `--aurora` 30%, radii scaled by `--aurora-spread` 1.4). Data never
+sits on the field directly.
+
+| Token                | Light                                   | Dark                            |
+| -------------------- | --------------------------------------- | ------------------------------- |
+| `--glass-1/2/3`      | white .48 / .44 / .64                   | dark surface .46 / .48 / .72    |
+| `--glass-inset`      | white .35                               | white .07                       |
+| `--glass-blur-1/2/3` | 8 / 12 / 6 px, 200% saturation          | 8 / 12 / 10 px, 200% saturation |
+| `--glass-border`     | white .75 (the lit rim)                 | white .14                       |
+| `--glass-edge`       | top and left specular lines, inner glow | the same, dimmer                |
+| `--glass-pill`       | white .72                               | white .11                       |
+| `--aurora`           | 30%                                     | 30%                             |
+
+Overlays are denser than option C's mock-up (.50 / .64): a popover's short blur over
+the solid ink production chip left secondary text at 3.4:1 (light) and 4.3:1 (dark) in
+the browser, so `--glass-3` is .64 / .72. The glass is clear, so the text tokens are set
+for its worst case (rule 9): light
+`--muted` `#505865` and `--text-2` `#3D4554`, darker status and tool text; dark
+`--muted` `#A0A7B5` and `--text-2` `#B8BFCC`. A white `--glass-border` would vanish
+on a solid card, so the solid fallbacks swap it for Ink's `--border` (no
+`backdrop-filter`, reduced transparency) or `--border-strong` (more contrast).
 
 | Tier      | Used for                                                                | Selectors in `styles.css`                                                                |
 | --------- | ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |

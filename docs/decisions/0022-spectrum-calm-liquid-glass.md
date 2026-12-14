@@ -3,7 +3,9 @@
 - Status: **Proposed — pending CEO approval (P-0032)**
 - Date: 2026-12-13
 - Proposed by: design and frontend, for AFE-133, from the product owner's direction
-  (company decisions D-0043 and D-0044)
+  (company decisions D-0043, D-0044 and D-0050)
+- Updated: 2026-12-14, glass level set to option C, "strong" (D-0050, superseding the
+  "subtle" app glass of D-0044)
 - Supersedes, once accepted: parts of [ADR 0021](0021-spectrum-design-language.md) and
   one rule of [ADR 0015](0015-ink-design-language.md), listed exactly under "What this
   supersedes". Everything else in ADRs 0009, 0012, 0013, 0015 and 0021 stands.
@@ -19,9 +21,11 @@ cells with four or five lines, banners stacked above the data.
 The product owner asked for three things together, in the app and on the website:
 a calmer gradient that still reads as modern, a liquid-glass surface language in the
 spirit of Apple's (translucent, blurred, light-catching layers), and more space. They
-chose, from the AFE-133 spec, gradient option B, subtle glass in the app (medium only
-in the website hero), two-line Environments matrix cells, and keeping Environments as
-the landing page.
+chose, from the AFE-133 spec, gradient option B, two-line Environments matrix cells,
+and keeping Environments as the landing page. The first build used "subtle" glass
+(fills .72–.88); on the built screens it read as plain white cards (D-0049), so the
+product owner picked glass option C, "strong", from three strengths shown side by side
+on the real tokens (D-0050). The website follows the same level.
 
 ## Decision
 
@@ -29,8 +33,9 @@ the landing page.
    `#4F8CF7`, `#44C2E0`. `--spectrum` is three cool stops,
    `linear-gradient(115deg, --sp-2, --sp-3 55%, --sp-4)`, with no magenta. The full
    four-stop iris is a separate token, `--spectrum-mark`, used only by the Afe mark
-   (the wordmark dot and the Afe tile). The alpha knobs drop: `--glow-a` 16% / 24%,
-   `--aurora` 6% / 11% (light / dark).
+   (the wordmark dot and the Afe tile). `--glow-a` drops to 16% / 24%
+   (light / dark). The ambient field is static and stronger, `--aurora` 30% in both
+   themes, with its radii scaled by `--aurora-spread` 1.4 (decision 4).
 2. **Where the gradient appears (complete list).** The Afe mark; the active
    navigation item, as a static 2px × 16px rail inside a glass pill; selection, as a
    1.5px ring (selected cell, avatar, selected person); live (`.pulse`, `.spin`);
@@ -42,24 +47,37 @@ the landing page.
    outline), a live pulse or running node, and the website hero's Afe tile.
 4. **The ambient field.** One fixed field behind the app (`body::before`) and the
    website hero: two very soft lights, violet top left and cyan top right, plus a
-   fainter blue bottom right, at `--aurora`. It replaces the page aurora. Data never
-   sits on it directly.
+   fainter blue bottom right, at `--aurora` (30%), each light's radii scaled by
+   `--aurora-spread` (1.4). It replaces the page aurora. Data never sits on it
+   directly.
 5. **Liquid glass, three tiers.** Chrome (`--glass-1`: sidebar, legend, toolbars),
    panels (`--glass-2`: cards, tables, the matrix, the timeline) and overlays
    (`--glass-3`: dialogs, menus, popovers, side panels, toasts), plus `--glass-inset`
-   for chips inside glass. Each is a translucent fill (light .72 / .76 / .88 white,
-   dark .68 / .72 / .86 of the dark surface), a backdrop blur with saturation
-   (`--glass-blur-*`), a hairline (`--glass-border`), a specular top edge
-   (`--glass-edge`, `--sheen`) and a layered shadow. No refraction or distortion. At
-   most three blurred layers per screen; never blur rows or cells.
+   for chips inside glass. Option C, "strong" (D-0050): each is a clear fill (light
+   .48 / .44 / .64 white, dark .46 / .48 / .72 of the dark surface; inset .35 light,
+   .07 dark), a short backdrop blur at 200% saturation (`--glass-blur-*`: 8 / 12 / 6 px
+   light, 8 / 12 / 10 px dark), a lit rim (`--glass-border`, white in light; and
+   `--glass-edge`: top and left specular lines, an inner glow and, through
+   `--glass-shadow`, a 0.5px hairline outside), a `--sheen` and a layered shadow. No
+   refraction or distortion. At most three blurred layers per screen; never blur rows
+   or cells.
 6. **Glass always has a solid fallback.** Without `backdrop-filter`, with
    `prefers-reduced-transparency` or `prefers-contrast: more`, the tiers become the
-   solid surface in both themes (each fallback matches the dark blocks' specificity),
-   and the last two switch the ambient field off; `forced-colors` paints them in
-   system colours. Text contrast is
-   checked against every tier composited over the field and over a "busy" backdrop;
-   fills never drop below .72 (light) / .68 (dark), and `--muted` darkens to `#5F6878`
-   in light so the worst case passes.
+   solid surface in both themes (each fallback matches the dark blocks' specificity)
+   with Ink's hairline in place of the white rim, and the last two switch the ambient
+   field off; `forced-colors` paints them in
+   system colours. Text contrast is checked against every tier composited over each
+   light of the field at its densest, and chrome and overlays also over a "busy"
+   backdrop (a panel over the field carrying 15% text), and overlays over a solid ink
+   element (the production chip under a popover: 80% of the ink stays under a short
+   blur) hold body and secondary text; that case, measured in the browser, is why the
+   overlay fill is .64 / .72 rather than the mock-up's .50 / .64. Fills never drop below option
+   C's .44 (light) / .46 (dark). So the worst case passes AA, the text tokens move:
+   light `--muted` `#505865`, `--text-2` `#3D4554`, `--argocd-text` `#B5351B`,
+   `--ok-text` `#117337`, `--warn-text` `#815D00`, `--ghactions-text` `#1661C1`,
+   `--terraform-text` `#7F48B7`; dark `--muted` `#A0A7B5`, `--text-2` `#B8BFCC`,
+   `--ghactions-text` `#439BFF`, `--argocd-text` `#FE694C`. Brand strokes are
+   unchanged.
 7. **More space.** `--space-8` 64px and `--space-9` 96px; `--control-h` 40px;
    `--radius-sm/--radius/--radius-lg` 10/14/20px and `--radius-xl` 28px; `--row-h`
    52px; `--sidebar-w` 264px; `--content-w` 1200px. Space and size tokens are px, so
@@ -95,9 +113,8 @@ the landing page.
   faint ring stay.
 - **ADR 0021 website addendum:** E2 (access granted through Afe) becomes a 1px
   spectrum hairline with no glow; E3 becomes one ambient field, in the hero only (the
-  closing call to action loses its aurora). The site may raise the glass to "medium"
-  in the hero only, through a site-only override scoped to `.hero`, with contrast
-  re-checked there.
+  closing call to action loses its aurora). The site uses the app's glass (option C)
+  everywhere, the hero included, with no site-only glass override.
 
 ADR 0013 (tool colour coding) is unchanged; the per-cell tool rail is within ADR
 0021's stroke rules (stroke ≥ 3:1, legend visible). Brand colour coding (company

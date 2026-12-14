@@ -436,12 +436,28 @@ describe(`design system (${DOC})`, () => {
     }
   });
 
+  /** The lights of the ambient field as body::before draws them: each spectrum stop
+   *  and the share of --aurora it gets at its centre (its densest point). */
+  const FIELD_LIGHTS: [string, number][] = (() => {
+    const at = stylesCss.indexOf("body::before");
+    const block = stylesCss.slice(at, stylesCss.indexOf("}", at));
+    return [
+      ...block.matchAll(
+        /color-mix\(in srgb, var\((--sp-\d)\) (?:var\(--aurora\)|calc\(var\(--aurora\) \/ (\d+)\))/g,
+      ),
+    ].map((m) => [m[1]!, m[2] ? 1 / Number(m[2]) : 1]);
+  })();
+
+  it("the ambient field is drawn from spectrum stops at the --aurora strength", () => {
+    expect(FIELD_LIGHTS.length, "body::before needs its spectrum lights").toBeGreaterThan(0);
+  });
+
   it("rule 9: --muted text keeps 4.5:1 on the densest point of the ambient field", () => {
     const failures: string[] = [];
     for (const [name, theme] of THEMES) {
-      const a = percent(theme, "var(--aurora)");
       const bg = colour(theme, "--bg");
-      for (const sp of ["--sp-1", "--sp-2", "--sp-3", "--sp-4"]) {
+      for (const [sp, share] of FIELD_LIGHTS) {
+        const a = percent(theme, "var(--aurora)") * share;
         const c = colour(theme, sp);
         const wash = over([c[0], c[1], c[2], a], bg);
         const r = ratio(over(colour(theme, "--muted"), wash), wash);
@@ -462,7 +478,8 @@ describe(`design system (${DOC})`, () => {
       ...TOOLS.map((t) => `--${t}-text`),
     ];
     const TIERS = ["--glass-1", "--glass-2", "--glass-3"];
-    const MIN_FILL = { light: 0.72, dark: 0.68 };
+    // Option C, "strong" (D-0050): the clearest fills the contrast below was proven on.
+    const MIN_FILL = { light: 0.44, dark: 0.46 };
     for (const [name, theme] of THEMES) {
       it(`${name} theme`, () => {
         const failures: string[] = [];
@@ -471,20 +488,26 @@ describe(`design system (${DOC})`, () => {
           if (fill < MIN_FILL[name])
             failures.push(`${tier} fill ${fill} is below ${MIN_FILL[name]} (too clear to read on)`);
         }
-        const a = percent(theme, "var(--aurora)");
         const bg = colour(theme, "--bg");
         const text = colour(theme, "--text");
-        for (const sp of ["--sp-1", "--sp-2", "--sp-3", "--sp-4"]) {
+        for (const [sp, share] of FIELD_LIGHTS) {
+          const a = percent(theme, "var(--aurora)") * share;
           const c = colour(theme, sp);
-          // (a) the field at its densest; (b) content scrolling under chrome, which the
-          // blur averages to roughly 15% text over the field.
+          // (a) Any tier straight over the field at its densest (sidebar, cards, an
+          // overlay's edge). (b) Chrome and overlays over content: what scrolls under the
+          // legend and day headings, or sits under a popover or side panel, is a panel
+          // (glass-2 over the field) carrying text, which the blur averages to roughly
+          // 15% text. Panels never have content under them, only the field.
           const field = over([c[0], c[1], c[2], a], bg);
-          const busy = over([text[0], text[1], text[2], 0.15], field);
-          for (const [where, backdrop] of [
-            ["field", field],
-            ["busy", busy],
+          const busy = over(
+            [text[0], text[1], text[2], 0.15],
+            over(colour(theme, "--glass-2"), field),
+          );
+          for (const [where, backdrop, tiers] of [
+            ["field", field, TIERS],
+            ["busy", busy, ["--glass-1", "--glass-3"]],
           ] as const)
-            for (const tier of TIERS) {
+            for (const tier of tiers) {
               const glass = over(colour(theme, tier), backdrop);
               for (const fg of TEXT) {
                 const r = ratio(over(colour(theme, fg), glass), glass);
@@ -492,6 +515,24 @@ describe(`design system (${DOC})`, () => {
                   failures.push(`${fg} on ${tier} over ${sp} (${where}): ${r.toFixed(2)}:1`);
               }
             }
+        }
+        // (c) An overlay over a solid ink element (the production environment chip under
+        // the gaps popover or the "Key" disclosure): its short blur leaves about 80% of
+        // the ink in place under the text, measured in the browser (AFE-133, D-0050).
+        // Overlays carry body and secondary text there.
+        const ink = colour(theme, "--ink");
+        for (const [sp, share] of FIELD_LIGHTS) {
+          const a = percent(theme, "var(--aurora)") * share;
+          const c = colour(theme, sp);
+          const panel = over(colour(theme, "--glass-2"), over([c[0], c[1], c[2], a], bg));
+          const glass = over(
+            colour(theme, "--glass-3"),
+            over([ink[0], ink[1], ink[2], 0.8], panel),
+          );
+          for (const fg of ["--text", "--text-2"]) {
+            const r = ratio(over(colour(theme, fg), glass), glass);
+            if (r < 4.5) failures.push(`${fg} on --glass-3 over --ink (${sp}): ${r.toFixed(2)}:1`);
+          }
         }
         expect(failures, `Raise the glass fill or darken the text (${DOC}, rule 9)`).toEqual([]);
       });

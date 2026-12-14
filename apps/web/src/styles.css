@@ -46,8 +46,8 @@
   --border: #e4e7ec;
   --border-strong: #cdd2da;
   --text: #0d1117;
-  --text-2: #4a5262;
-  --muted: #5f6878;
+  --text-2: #3d4554;
+  --muted: #505865;
 
   /* Ink: buttons, links, navigation, the focus outline */
   --ink: #0d1117;
@@ -61,9 +61,9 @@
 
   /* Status: stroke (shapes, rules) and text (words) */
   --ok: #15803d;
-  --ok-text: #127a3a;
+  --ok-text: #117337;
   --warn: #a87900;
-  --warn-text: #8a6400;
+  --warn-text: #815d00;
   --warn-fill: #facc15;
   --bad: #e11d48;
   --bad-text: #be123c;
@@ -85,16 +85,16 @@
   --github-text: #24292f;
   --github-tile: #edeff2;
   --ghactions: #2088ff;
-  --ghactions-text: #1767cc;
+  --ghactions-text: #1661c1;
   --ghactions-tile: #e7f1ff;
   --argocd: #e84a2a;
-  --argocd-text: #c63a1e;
+  --argocd-text: #b5351b;
   --argocd-tile: #ffede8;
   --vercel: #000000;
   --vercel-text: #000000;
   --vercel-tile: #edeff2;
   --terraform: #844fba;
-  --terraform-text: #844fba;
+  --terraform-text: #7f48b7;
   --terraform-tile: #f1eaf9;
 
   /* Afe's spectrum (ADR 0022): the same in both themes. Three cool stops for every
@@ -117,23 +117,29 @@
   /* Alpha knobs: the only alphas for tints, glows and the ambient field */
   --tint: 7%;
   --glow-a: 16%;
-  --aurora: 6%;
+  --aurora: 30%;
+  --aurora-spread: 1.4; /* scales the radii of the ambient field (body::before) */
 
-  /* Liquid glass (ADR 0022): fills, blur, hairline, specular edge, layered shadow */
-  --glass-1: rgba(255, 255, 255, 0.72);
-  --glass-2: rgba(255, 255, 255, 0.76);
-  --glass-3: rgba(255, 255, 255, 0.88);
-  --glass-inset: rgba(255, 255, 255, 0.55);
-  --glass-blur-1: blur(24px) saturate(180%);
-  --glass-blur-2: blur(20px) saturate(160%);
-  --glass-blur-3: blur(32px) saturate(180%);
-  --glass-border: rgba(13, 17, 23, 0.08);
-  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+  /* Liquid glass (ADR 0022, option C "strong", D-0050): fills, blur, lit rim, layered shadow */
+  --glass-1: rgba(255, 255, 255, 0.48);
+  --glass-2: rgba(255, 255, 255, 0.44);
+  --glass-3: rgba(255, 255, 255, 0.64);
+  --glass-inset: rgba(255, 255, 255, 0.35);
+  --glass-blur-1: blur(8px) saturate(200%);
+  --glass-blur-2: blur(12px) saturate(200%);
+  --glass-blur-3: blur(6px) saturate(200%);
+  --glass-border: rgba(255, 255, 255, 0.75);
+  --glass-edge:
+    inset 0 1px 0 rgba(255, 255, 255, 1), inset 1px 0 0 rgba(255, 255, 255, 0.6),
+    inset 0 -1px 0 rgba(13, 17, 23, 0.05), inset 0 0 0 1px rgba(255, 255, 255, 0.4),
+    inset 0 0 24px rgba(255, 255, 255, 0.55);
   --glass-shadow:
-    0 1px 1px rgba(13, 17, 23, 0.04), 0 10px 30px -12px rgba(13, 17, 23, 0.12),
-    0 30px 60px -30px rgba(13, 17, 23, 0.14);
-  --glass-shadow-lift: 0 2px 4px rgba(13, 17, 23, 0.05), 0 24px 60px -20px rgba(13, 17, 23, 0.22);
-  --glass-pill: rgba(255, 255, 255, 0.9); /* the active nav pill and pressed segments */
+    0 0 0 0.5px rgba(13, 17, 23, 0.1), 0 1px 1px rgba(13, 17, 23, 0.04),
+    0 10px 30px -12px rgba(13, 17, 23, 0.14), 0 30px 60px -30px rgba(13, 17, 23, 0.16);
+  --glass-shadow-lift:
+    0 0 0 0.5px rgba(13, 17, 23, 0.1), 0 2px 4px rgba(13, 17, 23, 0.05),
+    0 24px 60px -20px rgba(13, 17, 23, 0.26);
+  --glass-pill: rgba(255, 255, 255, 0.72); /* the active nav pill and pressed segments */
   --shadow-ink: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 6px 18px -8px rgba(13, 17, 23, 0.45);
 
   /* Type */
@@ -175,7 +181,7 @@
   --shadow-xs: 0 0 0 0 transparent;
   --shadow-sm: 0 1px 2px rgba(13, 17, 23, 0.05), 0 4px 12px rgba(13, 17, 23, 0.06);
   --shadow-md: 0 12px 32px -12px rgba(13, 17, 23, 0.18), 0 2px 6px rgba(13, 17, 23, 0.06);
-  --sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 40%);
+  --sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0) 50%);
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --dur: 120ms;
 
@@ -206,8 +212,8 @@
     --border: #232833;
     --border-strong: #353c4a;
     --text: #edf0f5;
-    --text-2: #a9b1bf;
-    --muted: #8d96a6;
+    --text-2: #b8bfcc;
+    --muted: #a0a7b5;
 
     --ink: #edf0f5;
     --on-ink: #0a0c10;
@@ -225,10 +231,10 @@
     --github-text: #f0f6fc;
     --github-tile: #1f242d;
     --ghactions: #2088ff;
-    --ghactions-text: #2088ff;
+    --ghactions-text: #439bff;
     --ghactions-tile: #132339;
     --argocd: #fe6446;
-    --argocd-text: #fe6446;
+    --argocd-text: #fe694c;
     --argocd-tile: #2c1915;
     --vercel: #ffffff;
     --vercel-text: #ffffff;
@@ -239,20 +245,27 @@
 
     --tint: 10%;
     --glow-a: 24%;
-    --aurora: 11%;
+    --aurora: 30%;
+    --aurora-spread: 1.4;
 
-    --glass-1: rgba(20, 24, 32, 0.68);
-    --glass-2: rgba(20, 24, 32, 0.72);
-    --glass-3: rgba(24, 28, 37, 0.86);
-    --glass-inset: rgba(255, 255, 255, 0.05);
-    --glass-border: rgba(255, 255, 255, 0.09);
-    --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+    --glass-1: rgba(20, 24, 32, 0.46);
+    --glass-2: rgba(20, 24, 32, 0.48);
+    --glass-3: rgba(24, 28, 37, 0.72);
+    --glass-inset: rgba(255, 255, 255, 0.07);
+    --glass-blur-1: blur(8px) saturate(200%);
+    --glass-blur-2: blur(12px) saturate(200%);
+    --glass-blur-3: blur(10px) saturate(200%);
+    --glass-border: rgba(255, 255, 255, 0.14);
+    --glass-edge:
+      inset 0 1px 0 rgba(255, 255, 255, 0.26), inset 1px 0 0 rgba(255, 255, 255, 0.08),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.04), inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+      inset 0 0 24px rgba(255, 255, 255, 0.05);
     --glass-shadow:
       0 1px 1px rgba(0, 0, 0, 0.4), 0 12px 32px -12px rgba(0, 0, 0, 0.55),
       0 30px 60px -30px rgba(0, 0, 0, 0.6);
     --glass-shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.5), 0 28px 64px -20px rgba(0, 0, 0, 0.7);
-    --glass-pill: rgba(255, 255, 255, 0.07);
-    --sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0) 40%);
+    --glass-pill: rgba(255, 255, 255, 0.11);
+    --sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0) 50%);
 
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5), 0 4px 12px rgba(0, 0, 0, 0.35);
     --shadow-md: 0 16px 40px -12px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.4);
@@ -268,8 +281,8 @@
   --border: #232833;
   --border-strong: #353c4a;
   --text: #edf0f5;
-  --text-2: #a9b1bf;
-  --muted: #8d96a6;
+  --text-2: #b8bfcc;
+  --muted: #a0a7b5;
 
   --ink: #edf0f5;
   --on-ink: #0a0c10;
@@ -287,10 +300,10 @@
   --github-text: #f0f6fc;
   --github-tile: #1f242d;
   --ghactions: #2088ff;
-  --ghactions-text: #2088ff;
+  --ghactions-text: #439bff;
   --ghactions-tile: #132339;
   --argocd: #fe6446;
-  --argocd-text: #fe6446;
+  --argocd-text: #fe694c;
   --argocd-tile: #2c1915;
   --vercel: #ffffff;
   --vercel-text: #ffffff;
@@ -301,20 +314,27 @@
 
   --tint: 10%;
   --glow-a: 24%;
-  --aurora: 11%;
+  --aurora: 30%;
+  --aurora-spread: 1.4;
 
-  --glass-1: rgba(20, 24, 32, 0.68);
-  --glass-2: rgba(20, 24, 32, 0.72);
-  --glass-3: rgba(24, 28, 37, 0.86);
-  --glass-inset: rgba(255, 255, 255, 0.05);
-  --glass-border: rgba(255, 255, 255, 0.09);
-  --glass-edge: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+  --glass-1: rgba(20, 24, 32, 0.46);
+  --glass-2: rgba(20, 24, 32, 0.48);
+  --glass-3: rgba(24, 28, 37, 0.72);
+  --glass-inset: rgba(255, 255, 255, 0.07);
+  --glass-blur-1: blur(8px) saturate(200%);
+  --glass-blur-2: blur(12px) saturate(200%);
+  --glass-blur-3: blur(10px) saturate(200%);
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-edge:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26), inset 1px 0 0 rgba(255, 255, 255, 0.08),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04), inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    inset 0 0 24px rgba(255, 255, 255, 0.05);
   --glass-shadow:
     0 1px 1px rgba(0, 0, 0, 0.4), 0 12px 32px -12px rgba(0, 0, 0, 0.55),
     0 30px 60px -30px rgba(0, 0, 0, 0.6);
   --glass-shadow-lift: 0 2px 4px rgba(0, 0, 0, 0.5), 0 28px 64px -20px rgba(0, 0, 0, 0.7);
-  --glass-pill: rgba(255, 255, 255, 0.07);
-  --sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0) 40%);
+  --glass-pill: rgba(255, 255, 255, 0.11);
+  --sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0) 50%);
 
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5), 0 4px 12px rgba(0, 0, 0, 0.35);
   --shadow-md: 0 16px 40px -12px rgba(0, 0, 0, 0.6), 0 2px 6px rgba(0, 0, 0, 0.4);
@@ -330,6 +350,7 @@
   :root,
   :root:not([data-theme="light"]),
   :root[data-theme="dark"] {
+    --glass-border: var(--border); /* option C's rim is white: keep Ink's hairline */
     --glass-1: var(--surface);
     --glass-2: var(--surface);
     --glass-3: var(--surface);
@@ -339,6 +360,7 @@
   :root,
   :root:not([data-theme="light"]),
   :root[data-theme="dark"] {
+    --glass-border: var(--border);
     --glass-1: var(--surface);
     --glass-2: var(--surface);
     --glass-3: var(--surface);
@@ -426,17 +448,17 @@ body::before {
   pointer-events: none;
   background:
     radial-gradient(
-      60% 50% at 8% 0%,
+      calc(60% * var(--aurora-spread)) calc(50% * var(--aurora-spread)) at 8% 0%,
       color-mix(in srgb, var(--sp-2) var(--aurora), transparent),
       transparent 70%
     ),
     radial-gradient(
-      60% 50% at 96% 6%,
+      calc(60% * var(--aurora-spread)) calc(50% * var(--aurora-spread)) at 96% 6%,
       color-mix(in srgb, var(--sp-4) var(--aurora), transparent),
       transparent 70%
     ),
     radial-gradient(
-      45% 40% at 88% 100%,
+      calc(45% * var(--aurora-spread)) calc(40% * var(--aurora-spread)) at 88% 100%,
       color-mix(in srgb, var(--sp-3) calc(var(--aurora) / 2), transparent),
       transparent 70%
     );
