@@ -65,7 +65,7 @@ Contents: [Rules](#rules) · [Principles](#principles) · [Tokens](#tokens) ·
     `.t-<tool>` class. A new connector fails the build until it has its colours.
     **[enforced]**
 11. **The spectrum has five jobs and no others.** `--sp-*`, `--spectrum`,
-    `--spectrum-mark`, `--aurora` and tokens built from them appear only in the
+    `--aurora` and tokens built from them (such as `--mark-dot-*`) appear only in the
     selectors listed in `SPECTRUM_SELECTORS` in the test (Afe itself: the mark, the
     ambient field and the active-nav rail; selection and focus; live; Afe's
     inferences; all-tools summaries), and never in `.ts`/`.tsx`. Nothing in the
@@ -160,11 +160,10 @@ colour looks right.
 | `--<tool>` / `--<tool>-text` / `--<tool>-tile`            | A tool's brand colour: stroke (≥ 3:1), text (≥ 4.5:1), logo tile. Read through `.t-<tool>`   |
 | `--t` / `--t-text` / `--t-tile`                           | Set by `.t-<tool>`; what tool marks, badges, legend entries and strokes read                 |
 | `--sp-1`…`--sp-4` / `--spectrum`                          | Afe's spectrum: `--spectrum` is violet → blue → cyan (`--sp-2..4`); five jobs only (rule 11) |
-| `--spectrum-mark`                                         | The four-stop iris with the soft orchid `--sp-1`: the Afe mark only                          |
+| `--mark-dot-1..3` / `--mark-sheen-1..4` / `--mark-rim`    | The Afe mark (D-0053): its cool dot (bright on ink, deep on paper), sheen and lit rim        |
 | `--glass-1` / `--glass-2` / `--glass-3` / `--glass-inset` | Glass fills: chrome, panels, overlays, chips inside glass (see [Glass](#glass))              |
 | `--glass-blur-*` / `--glass-border` / `--glass-edge`      | Blur per tier, the hairline, the specular top edge                                           |
 | `--glass-shadow` / `--glass-shadow-lift` / `--glass-pill` | Panel shadow, overlay and hover-lift shadow, the active nav pill and pressed segments        |
-| `--on-spectrum`                                           | The "a" on the Afe tile                                                                      |
 | `--tint` / `--glow-a` / `--aurora`                        | The only alphas for tints, glows and the ambient field                                       |
 
 Tools today: `github` (ink), `ghactions` (GitHub Actions blue `#2088FF`), `argocd`
@@ -338,7 +337,7 @@ Use these instead of re-creating their markup.
 | `SectionHead`                                                                | A section's title, optional count and hint, and its main action                                                                                                                                                                                                                                                                                                                  |
 | `OperationDialog` (`OperationDialog.tsx`)                                    | Operation review and confirmation in a native modal                                                                                                                                                                                                                                                                                                                              |
 | `useToast` (`toast.tsx`)                                                     | Confirming an action the user just took (see [Patterns](#patterns))                                                                                                                                                                                                                                                                                                              |
-| `icons.*`, `BrandMark`, `ToolMark`                                           | 16px Lucide line icons (`aria-hidden`), the Afe wordmark (spectrum dot) and tool logos (`tile` puts one on its brand tile)                                                                                                                                                                                                                                                       |
+| `icons.*`, `BrandMark`, `ToolMark`                                           | 16px Lucide line icons (`aria-hidden`), the Afe wordmark (spectrum dot) and tool logos (`tile` puts one on its brand tile; Afe's own mark is an `--ink` tile with the wordmark's "a" and a cool dot, D-0053)                                                                                                                                                                     |
 | `useAsync`, `useDocumentTitle`                                               | Data loading with abort; the tab title (`"Title · Afe"`)                                                                                                                                                                                                                                                                                                                         |
 
 ### CSS classes (`styles.css`)

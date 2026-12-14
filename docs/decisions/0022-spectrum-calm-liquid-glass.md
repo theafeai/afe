@@ -32,8 +32,9 @@ on the real tokens (D-0050). The website follows the same level.
 1. **A calmer spectrum.** `--sp-1..4` become `#B46CF2` (soft orchid), `#7C6CF6`,
    `#4F8CF7`, `#44C2E0`. `--spectrum` is three cool stops,
    `linear-gradient(115deg, --sp-2, --sp-3 55%, --sp-4)`, with no magenta. The full
-   four-stop iris is a separate token, `--spectrum-mark`, used only by the Afe mark
-   (the wordmark dot and the Afe tile). `--glow-a` drops to 16% / 24%
+   four-stop iris is used only by the wordmark dot (it was the `--spectrum-mark` token
+   for the dot and the Afe tile until D-0053 replaced the tile with the Ink mark, whose
+   dot uses the three cool stops; see ADR 0021 decision 12). `--glow-a` drops to 16% / 24%
    (light / dark). The ambient field is static and stronger, `--aurora` 30% in both
    themes, with its radii scaled by `--aurora-spread` 1.4 (decision 4).
 2. **Where the gradient appears (complete list).** The Afe mark; the active

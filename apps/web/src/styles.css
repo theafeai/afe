@@ -15,7 +15,7 @@
  * - Afe's spectrum (--sp-1..4, --spectrum): five jobs only. Afe itself (brand mark,
  *   ambient field, the static active-nav rail), focus and selection, live, Afe's
  *   inferences, and all-tools summaries. --spectrum is three cool stops; the full
- *   four-stop iris (--spectrum-mark) is for the Afe mark only. Nothing in it moves
+ *   four-stop iris is for the wordmark's dot only. Nothing in it moves
  *   except the live indicators. design-system.test.ts holds the exact selectors
  *   allowed to read it. Anything multi-hue is Afe's; anything single-hue is a tool
  *   or a status.
@@ -103,21 +103,25 @@
   --terraform-tile: #f1eaf9;
 
   /* Afe's spectrum (ADR 0022): the same in both themes. Three cool stops for every
-     job; the four-stop iris (with the soft orchid --sp-1) only on the Afe mark. */
+     job; the four-stop iris (with the soft orchid --sp-1) only on the wordmark's dot. */
   --sp-1: #b46cf2;
   --sp-2: #7c6cf6;
   --sp-3: #4f8cf7;
   --sp-4: #44c2e0;
   --spectrum: linear-gradient(115deg, var(--sp-2), var(--sp-3) 55%, var(--sp-4));
-  --spectrum-mark: linear-gradient(
-    135deg,
-    var(--sp-1),
-    var(--sp-2) 40%,
-    var(--sp-3) 70%,
-    var(--sp-4)
-  );
 
-  --on-spectrum: #ffffff; /* the "a" on the Afe tile */
+  /* The Afe mark (D-0053, option A "Ink"): an --ink tile with the wordmark's "a" in
+     --on-ink, so it flips with the theme like the primary button. A faint top sheen
+     (four stops) and a lit rim give the glass finish; the dot is the three cool stops,
+     bright on ink (light theme), a deep set on paper (dark theme). */
+  --mark-dot-1: var(--sp-2);
+  --mark-dot-2: var(--sp-3);
+  --mark-dot-3: var(--sp-4);
+  --mark-sheen-1: rgba(255, 255, 255, 0.11);
+  --mark-sheen-2: rgba(255, 255, 255, 0);
+  --mark-sheen-3: rgba(255, 255, 255, 0);
+  --mark-sheen-4: rgba(255, 255, 255, 0);
+  --mark-rim: rgba(255, 255, 255, 0.07);
 
   /* Alpha knobs: the only alphas for tints, glows and the ambient field */
   --tint: 7%;
@@ -224,6 +228,14 @@
 
     --ink: #edf0f5;
     --on-ink: #0a0c10;
+    --mark-dot-1: #5b4fe6;
+    --mark-dot-2: #2f6fe4;
+    --mark-dot-3: #1b86b8;
+    --mark-sheen-1: rgba(255, 255, 255, 0.9);
+    --mark-sheen-2: rgba(255, 255, 255, 0.08);
+    --mark-sheen-3: rgba(255, 255, 255, 0);
+    --mark-sheen-4: rgba(13, 17, 23, 0.05);
+    --mark-rim: rgba(13, 17, 23, 0.1);
     --accent-solid-hover: #cdd3dd;
     --accent-soft: #1d222b;
 
@@ -295,6 +307,14 @@
 
   --ink: #edf0f5;
   --on-ink: #0a0c10;
+  --mark-dot-1: #5b4fe6;
+  --mark-dot-2: #2f6fe4;
+  --mark-dot-3: #1b86b8;
+  --mark-sheen-1: rgba(255, 255, 255, 0.9);
+  --mark-sheen-2: rgba(255, 255, 255, 0.08);
+  --mark-sheen-3: rgba(255, 255, 255, 0);
+  --mark-sheen-4: rgba(13, 17, 23, 0.05);
+  --mark-rim: rgba(13, 17, 23, 0.1);
   --accent-solid-hover: #cdd3dd;
   --accent-soft: #1d222b;
 
@@ -749,7 +769,7 @@ details > summary:hover {
   text-decoration: none;
 }
 /* The Afe wordmark (icons.tsx BrandMark): "afe" in currentColor plus the dot in the
-   full four-stop iris (the stops of --spectrum-mark; ADR 0022), sized by height. */
+   full four-stop iris (--sp-1 to --sp-4; ADR 0022), sized by height. */
 .brand-mark {
   height: 1.375rem;
   width: auto;
@@ -1816,8 +1836,38 @@ legend {
   border-radius: 2px;
   background: var(--t, var(--muted));
 }
-.afe-mark-a {
-  fill: var(--on-spectrum);
+/* The Afe mark (icons.tsx AfeMark, D-0053): ink tile, "a", sheen, rim and cool dot. */
+.afe-tile .mark-tile {
+  fill: var(--ink);
+}
+.afe-tile .mark-a {
+  fill: var(--on-ink);
+}
+.afe-tile .mark-rim {
+  fill: none;
+  stroke: var(--mark-rim);
+  stroke-width: 0.6;
+}
+.afe-tile .mark-sheen stop:nth-child(1) {
+  stop-color: var(--mark-sheen-1);
+}
+.afe-tile .mark-sheen stop:nth-child(2) {
+  stop-color: var(--mark-sheen-2);
+}
+.afe-tile .mark-sheen stop:nth-child(3) {
+  stop-color: var(--mark-sheen-3);
+}
+.afe-tile .mark-sheen stop:nth-child(4) {
+  stop-color: var(--mark-sheen-4);
+}
+.afe-tile .mark-dot stop:nth-child(1) {
+  stop-color: var(--mark-dot-1);
+}
+.afe-tile .mark-dot stop:nth-child(2) {
+  stop-color: var(--mark-dot-2);
+}
+.afe-tile .mark-dot stop:nth-child(3) {
+  stop-color: var(--mark-dot-3);
 }
 .tm {
   display: inline-grid;
@@ -1858,6 +1908,21 @@ legend {
 .tool-badge > .tm > .tool-mark {
   width: 0.6875rem;
   height: 0.6875rem;
+}
+/* Afe's mark is its own tile (D-0053): it fills its slot, with no neutral tile behind
+   it; 20px in the legend, 16px in a badge, as the design shows. */
+.tm.t-afe {
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.tm.t-afe > .tool-mark.afe-tile {
+  width: 100%;
+  height: 100%;
+}
+.tool-badge > .tm.t-afe {
+  width: 1rem;
+  height: 1rem;
 }
 /* Fades everything from the other tools while a legend entry is hovered or focused. */
 .dim {
@@ -1952,6 +2017,10 @@ legend {
   width: 1.375rem;
   height: 1.375rem;
   border-radius: 50%;
+}
+.lg > .tm.t-afe {
+  width: 1.25rem;
+  height: 1.25rem;
 }
 .lg-sw {
   width: 1.375rem;
