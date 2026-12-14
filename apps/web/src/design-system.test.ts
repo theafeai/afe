@@ -67,10 +67,10 @@ const COLOUR_LITERAL_FILES = new Set<string>();
 
 /**
  * ADR 0021 decision 5, as calmed by ADR 0022: the selectors that may read Afe's
- * spectrum (--sp-*, --spectrum, --spectrum-mark, --aurora and any token built from
- * them), grouped by the spectrum's five jobs. Every selector of a rule that reads the
- * spectrum must contain one of these. Adding a selector here is a design decision:
- * record it in an ADR.
+ * spectrum (--sp-*, --spectrum, --aurora and any token built from them, such as the
+ * Afe mark's --mark-dot-*), grouped by the spectrum's five jobs. Every selector of a
+ * rule that reads the spectrum must contain one of these. Adding a selector here is a
+ * design decision: record it in an ADR.
  */
 const SPECTRUM_SELECTORS: Record<string, string[]> = {
   "Afe itself (the mark, the ambient field, the active-nav rail)": [
@@ -743,7 +743,7 @@ describe(`design system (${DOC})`, () => {
   });
 
   it("motion: nothing in the spectrum moves except the live indicators (ADR 0022)", () => {
-    const spectral = /var\(--(?:sp-\d|spectrum|spectrum-mark|aurora)\)/;
+    const spectral = /var\(--(?:sp-\d|spectrum|aurora|mark-dot-\d)\)/;
     const found = violations(
       (_f, text) => [
         ...cssRules(text)
