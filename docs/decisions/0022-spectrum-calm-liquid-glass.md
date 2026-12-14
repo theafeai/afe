@@ -1,6 +1,6 @@
 # ADR 0022: Spectrum, calm: liquid glass and space
 
-- Status: **Proposed — pending CEO approval (P-0032)**
+- Status: **Accepted** (2026-12-14, product owner; company decision D-0051)
 - Date: 2026-12-13
 - Proposed by: design and frontend, for AFE-133, from the product owner's direction
   (company decisions D-0043, D-0044 and D-0050)
