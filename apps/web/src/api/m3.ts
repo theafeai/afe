@@ -36,11 +36,19 @@ export interface MeHint {
   message: string;
 }
 
+/** A connected tool the caller may see, and whether Afe observes it now (AFE-103). */
+export interface ObservedTool {
+  tool: Exclude<DisplayTool, "afe"> | (string & {});
+  state: "observing" | "not_observing";
+}
+
 export interface Me {
   principal: { id: string; name: string | null; admin: boolean };
   github: { linked: boolean; login: string | null; id: number | null };
   tools: { tool: string; linked: boolean }[];
   hints: MeHint[];
+  /** Filtered to what the caller may see; null when the server did not say (unknown). */
+  observedTools: ObservedTool[] | null;
 }
 
 // --- GET /api/me/changes ---------------------------------------------------------------
@@ -87,6 +95,11 @@ export interface EnvironmentStop {
 }
 
 export interface Reach {
+  /**
+   * The change reached every production-like environment it is expected in. The server
+   * decides (previews never hold it back); the client does not work it out again.
+   */
+  shipped: boolean;
   latest: {
     state: LatestState;
     environment?: string | null;
@@ -180,7 +193,8 @@ function withQuery(path: string, params: URLSearchParams): string {
   return q ? `${path}?${q}` : path;
 }
 
-/** Reads `/api/me` defensively: missing lists become empty, a missing GitHub block unlinked. */
+/** Reads `/api/me` defensively: missing lists become empty, a missing GitHub block
+ * unlinked, and missing `observedTools` unknown (null). */
 export function normalizeMe(raw: Partial<Me> | null | undefined): Me {
   const r = raw ?? {};
   return {
@@ -188,6 +202,9 @@ export function normalizeMe(raw: Partial<Me> | null | undefined): Me {
     github: r.github ?? { linked: false, login: null, id: null },
     tools: Array.isArray(r.tools) ? r.tools : [],
     hints: Array.isArray(r.hints) ? r.hints : [],
+    observedTools: Array.isArray(r.observedTools)
+      ? r.observedTools.filter((t) => typeof t?.tool === "string")
+      : null,
   };
 }
 

@@ -37,6 +37,13 @@ export function m3Me(patch: Partial<Me> = {}): Me {
       { tool: "argocd", linked: true },
       { tool: "vercel", linked: false },
     ],
+    observedTools: [
+      { tool: "github", state: "observing" },
+      { tool: "github_actions", state: "observing" },
+      { tool: "argocd", state: "observing" },
+      { tool: "vercel", state: "observing" },
+      { tool: "terraform", state: "observing" },
+    ],
     hints: [],
     ...patch,
   };
@@ -60,6 +67,7 @@ export function m3Changes(now: Date = new Date()): MyChange[] {
         url: "https://github.com/acme/payments/pull/2298",
       },
       reach: {
+        shipped: false,
         latest: { state: "failed", since: ago(9) },
         checks: { state: "failed", at: ago(9), tool: "github_actions" },
         environments: envs(),
@@ -87,6 +95,7 @@ export function m3Changes(now: Date = new Date()): MyChange[] {
         url: "https://github.com/acme/payments/pull/4211",
       },
       reach: {
+        shipped: false,
         latest: {
           state: "waiting",
           environment: "prod-us",
@@ -125,6 +134,7 @@ export function m3Changes(now: Date = new Date()): MyChange[] {
         url: "https://github.com/acme/shop/pull/2291",
       },
       reach: {
+        shipped: false,
         latest: { state: "deploying", environment: "prod-eu", since: ago(1) },
         checks: { state: "passed", at: ago(40), tool: "github_actions" },
         environments: envs(
@@ -150,6 +160,7 @@ export function m3Changes(now: Date = new Date()): MyChange[] {
         url: "https://github.com/acme/search/pull/2300",
       },
       reach: {
+        shipped: false,
         latest: { state: "building", since: ago(4) },
         checks: { state: "running", at: ago(4), tool: "github_actions" },
         environments: envs(),
@@ -170,6 +181,7 @@ export function m3Changes(now: Date = new Date()): MyChange[] {
         url: "https://github.com/acme/infra/commit/c0ffee1234abcd5678ef90127a6b5c4d3e2f1a0b",
       },
       reach: {
+        shipped: true,
         latest: { state: "deployed", environment: "prod-eu", since: ago(150) },
         checks: { state: "none" },
         environments: envs(
@@ -195,6 +207,7 @@ export function m3Changes(now: Date = new Date()): MyChange[] {
         url: "https://github.com/acme/web/pull/1877",
       },
       reach: {
+        shipped: true,
         latest: { state: "deployed", environment: "prod-eu", since: ago(2500) },
         checks: { state: "passed", at: ago(2590), tool: "github_actions" },
         environments: envs(
@@ -220,11 +233,93 @@ export function m3Changes(now: Date = new Date()): MyChange[] {
         url: "https://github.com/acme/search/pull/2279",
       },
       reach: {
+        shipped: false,
         latest: { state: "not_started" },
         checks: { state: "passed", at: ago(4250), tool: "github_actions" },
         environments: envs(),
       },
       actions: [],
+    },
+  ];
+}
+
+/**
+ * An org with ten environments and long names (AFE-103 bug 3), two of them alike until
+ * their last word. `Previews` only ever receives pull requests with a preview, so the
+ * second change is shipped without having reached it (bug 2).
+ */
+const WIDE_ENVS = [
+  { id: "previews", name: "Previews", productionLike: false },
+  { id: "dev", name: "dev", productionLike: false },
+  { id: "integration", name: "integration", productionLike: false },
+  { id: "qa-sandbox", name: "qa-sandbox", productionLike: false },
+  { id: "billing-staging", name: "billing-staging", productionLike: false },
+  { id: "staging", name: "staging", productionLike: false },
+  { id: "load-test", name: "Load test", productionLike: false },
+  { id: "production-web", name: "Production – web", productionLike: true },
+  { id: "production-apac", name: "Production – apac", productionLike: true },
+  { id: "production-emea", name: "Production – emea", productionLike: true },
+] as const;
+
+export function m3WideChanges(now: Date = new Date()): MyChange[] {
+  const ago = (min: number) => new Date(now.getTime() - min * 60_000).toISOString();
+  const wide = (patches: Record<string, StopPatch>): EnvironmentStop[] =>
+    WIDE_ENVS.map((e) => ({
+      ...e,
+      state: "not_yet",
+      at: null,
+      tool: null,
+      current: false,
+      ...patches[e.id],
+    }));
+  const reached = (min: number, tool: EnvironmentStop["tool"], current = false): StopPatch => ({
+    state: "reached",
+    at: ago(min),
+    tool,
+    current,
+  });
+  const na: StopPatch = { state: "not_deployed_here" };
+  const [, waiting, , , , shipped] = m3Changes(now);
+  return [
+    {
+      ...waiting!,
+      reach: {
+        ...waiting!.reach,
+        latest: { ...waiting!.reach.latest, environment: "production-web" },
+        environments: wide({
+          previews: reached(290, "vercel"),
+          dev: reached(120, "argocd"),
+          integration: reached(110, "argocd"),
+          "qa-sandbox": na,
+          "billing-staging": na,
+          staging: reached(66, "argocd", true),
+          "load-test": reached(65, "argocd", true),
+          "production-web": { state: "waiting" },
+        }),
+      },
+      actions: waiting!.actions.map((a) => ({
+        ...a,
+        reason: "GitHub doesn't list you as a reviewer for Production – web.",
+      })),
+    },
+    {
+      ...shipped!,
+      reach: {
+        ...shipped!.reach,
+        latest: { ...shipped!.reach.latest, environment: "production-emea" },
+        environments: wide({
+          previews: na,
+          dev: reached(2585, "vercel"),
+          integration: na,
+          "qa-sandbox": na,
+          "billing-staging": na,
+          staging: reached(2560, "vercel", true),
+          "load-test": na,
+          "production-web": reached(2520, "vercel", true),
+          "production-apac": reached(2510, "vercel", true),
+          "production-emea": reached(2500, "vercel", true),
+        }),
+      },
     },
   ];
 }

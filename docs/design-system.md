@@ -510,24 +510,36 @@ Escape and cancellation are blocked during submission.
   the active nav link, `aria-hidden` on decorative icons, `aria-label` on
   icon-only buttons.
 
-- **My changes** (AFE-103, `pages/MyChanges.tsx`): one card per pull request or
-  commit: what it is, where it has reached, what you can do. Where it has reached is
+- **My changes** (AFE-103, `pages/MyChanges.tsx`): one glass panel (`.glass-2`) per
+  pull request or commit: what it is, where it has reached, what you can do. Where it has reached is
   a headline (status shape plus one sentence: where it is live, what it waits on and
   on whom, since when) and a **track**: Checks, then each of the org's environments
   in the org's order (ADR 0019), each a stop with a status shape, the
   `EnvironmentChip` and a short note. The rail into a stop is drawn in the brand
   colour of the tool that did that step and fades from the previous tool's colour at
   a hand-off (`.t-<tool>` plus `.next-<tool>`); unreached rails are a dashed hairline.
-  The track turns vertical on a phone. The first change that needs you is the
-  screen's one attention item (a breathing warn glow). Actions show whether the
-  person may take them before any click.
-- **Activity** (AFE-104, `pages/Activity.tsx`): one feed on a spine. Each row's logo
+  Environment names are always whole: no stop is narrower than its name, notes wrap
+  between words only, and a track that does not fit wraps to another line. With more
+  than four environments, or a long name, every card puts the track under the change
+  at full width. The track turns vertical on a phone. The first change that needs you
+  is the screen's one attention item (a static warn edge and faint ring, as on the
+  observation-gap panel; no glow or motion, ADR 0022). Actions show whether the
+  person may take them before any click. "Shipped" is the server's word
+  (`reach.shipped`), never worked out in the client.
+- **Activity** (AFE-104, `pages/Activity.tsx`): one feed on a spine, each day a glass
+  panel (`.glass-2`) under its day heading. Each row's logo
   node is ringed in its tool's colour; a running row keeps a tool-coloured glow.
   Rolled-up rows say "N updates", deployments list the changes they carried, and
   drift and observation gaps sit inline with a faint warn tint and a dashed warn
-  node. Filters: kind presets (`.seg`), "Only mine" (`.me-toggle`), tool chips in
-  each tool's own colour (all on by default; turning one off filters to the rest),
+  node. Filters: kind presets (`.seg`), "Only mine" (`.me-toggle`), tool chips
+  edged in each tool's own colour (all on by default; one turned off is dashed and
+  muted, and the feed filters to the rest),
   environment, outcome and actor. Everything is in the URL with the API's names.
+- **Tools for a managed person** (AFE-103): the connections list is for
+  administrators, so on My changes and Activity a managed person's legend and tool
+  chips come from `observedTools` in `GET /api/me` (`legendTools` in
+  `pages/m3-ui.tsx`). A tool Afe does not observe now reads "not observing". When the
+  field is missing the tools are unknown, and neither is shown.
 
 ## Adding to the system
 

@@ -3,12 +3,14 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { App } from "../App.tsx";
 import { setFetch } from "../api/client.ts";
-import type { ActivityItem } from "../api/m3.ts";
-import { filterActivity, m3Activity, m3Connections } from "../fixtures/m3.ts";
+import type { ActivityItem, Me } from "../api/m3.ts";
+import { filterActivity, m3Activity, m3Connections, m3Me } from "../fixtures/m3.ts";
 
 const NOW = new Date();
 let requests: string[] = [];
 let items: ActivityItem[];
+/** Set: a managed person, whose connections list is empty. */
+let managedMe: Partial<Me> | null = null;
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -20,6 +22,7 @@ const apiCalls = () =>
 
 beforeEach(() => {
   requests = [];
+  managedMe = null;
   items = m3Activity(NOW);
   setFetch(async (url) => {
     requests.push(url);
@@ -29,12 +32,15 @@ beforeEach(() => {
         principal: {
           id: "u-maya",
           tenantId: "default",
-          roles: ["admin"],
+          roles: managedMe ? [] : ["admin"],
+          managedUser: managedMe !== null,
           kind: "session",
           name: "Maya Kerr",
         },
       });
-    if (u.pathname === "/api/connections") return json(200, { connections: m3Connections(NOW) });
+    if (u.pathname === "/api/connections")
+      return json(200, { connections: managedMe ? [] : m3Connections(NOW) });
+    if (u.pathname === "/api/me" && managedMe) return json(200, managedMe);
     if (u.pathname === "/api/activity") {
       const all = filterActivity(items, u.searchParams);
       // Two pages: the first six, then the rest.
@@ -131,6 +137,38 @@ describe("Activity (AFE-104)", () => {
     // Turning it back on means all tools again: no tool filter.
     fireEvent.click(within(tools).getByRole("button", { name: "ArgoCD" }));
     expect(new URLSearchParams(window.location.search).has("tool")).toBe(false);
+  });
+
+  it("gives a managed person the legend and chips of the tools they may see (bug 1)", async () => {
+    managedMe = m3Me({
+      observedTools: [
+        { tool: "github", state: "observing" },
+        { tool: "github_actions", state: "observing" },
+        { tool: "argocd", state: "not_observing" },
+      ],
+    });
+    render(<App />);
+    const tools = await screen.findByRole("group", { name: "Tool" });
+    expect(
+      within(tools)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["GitHub", "GitHub Actions", "ArgoCD", "Afe"]);
+    const legend = screen.getByRole("region", { name: "Legend" });
+    expect(within(legend).getByText(/2 tools connected/)).toBeTruthy();
+    fireEvent.click(within(tools).getByRole("button", { name: "ArgoCD" }));
+    await waitFor(() =>
+      expect(apiCalls().at(-1)!.getAll("tool")).toEqual(["github", "github_actions", "afe"]),
+    );
+  });
+
+  it("shows the feed without chips when observedTools is missing", async () => {
+    const { observedTools: _, ...old } = m3Me();
+    managedMe = old;
+    render(<App />);
+    expect(await rowOf("shop syncing to prod-eu")).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Tool" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Legend" })).toBeNull();
   });
 
   it("has Only mine, environment, outcome and actor filters", async () => {

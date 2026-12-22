@@ -2832,16 +2832,17 @@ a.alert-badge:hover {
 }
 
 /* Segmented control (AFE-103, AFE-104): one choice from a few, as a pill of
-   buttons with aria-pressed. The pressed segment is a raised neutral pill; counts
-   sit in mono after the word. */
+   buttons with aria-pressed, on chrome glass (ADR 0022; no blur of its own). The
+   pressed segment is a raised glass pill; counts follow the word. */
 .seg {
   display: inline-flex;
   flex-wrap: wrap;
   gap: 2px;
   padding: 3px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-pill);
-  background: var(--surface-2);
+  background: var(--glass-1);
+  box-shadow: var(--glass-edge);
 }
 .seg button {
   display: inline-flex;
@@ -2864,15 +2865,13 @@ a.alert-badge:hover {
   color: var(--text);
 }
 .seg button[aria-pressed="true"] {
-  background: var(--surface);
+  background: var(--glass-pill);
   color: var(--text);
   font-weight: 600;
-  box-shadow:
-    0 1px 3px color-mix(in srgb, var(--text) 14%, transparent),
-    inset 0 0 0 1px var(--border-strong);
+  box-shadow: var(--glass-edge), var(--shadow-sm);
 }
 .seg-n {
-  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
   font-size: var(--fs-xs);
   font-weight: 450;
   color: var(--muted);
@@ -2886,9 +2885,10 @@ a.alert-badge:hover {
   gap: 0.4375rem;
   height: 2rem;
   padding: 0 0.75rem 0 0.3125rem;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius-pill);
-  background: var(--surface);
+  background: var(--glass-1);
+  box-shadow: var(--glass-edge);
   color: var(--text-2);
   font: inherit;
   font-size: var(--fs-sm);
@@ -2913,14 +2913,14 @@ a.alert-badge:hover {
 /* An action the person cannot take here (yet): a dashed, muted button that keeps
    focus, and the reason under it, before any click (AFE-103). */
 .btn[aria-disabled="true"] {
-  border-style: dashed;
-  background: var(--surface);
+  border: 1px dashed var(--border-strong);
+  background: transparent;
+  box-shadow: none;
   color: var(--muted);
   cursor: not-allowed;
 }
 .btn[aria-disabled="true"]:hover {
-  border-color: var(--border-strong);
-  background: var(--surface);
+  background: transparent;
 }
 .why-not {
   display: flex;
@@ -2943,15 +2943,6 @@ a.alert-badge:hover {
   justify-items: start;
 }
 
-/* The one attention item on a screen may breathe a soft warn glow (ADR 0021
-   decision 7); reduced motion stops it (handled globally). */
-@keyframes breathe {
-  50% {
-    box-shadow:
-      0 0 0 5px color-mix(in srgb, var(--warn-fill) 14%, transparent),
-      0 10px 36px -6px color-mix(in srgb, var(--warn-fill) var(--glow-a), transparent);
-  }
-}
 @keyframes rise {
   from {
     transform: translateY(8px);
