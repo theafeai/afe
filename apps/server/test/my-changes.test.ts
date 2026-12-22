@@ -1063,7 +1063,9 @@ describe("a batch in Activity", () => {
     const seen = await row(alice.token);
     expect(seen.changes).toEqual(expected);
     expect(seen.body).not.toContain(HID);
-    expect(seen.body).not.toContain("666");
+    // Not a bare "666": random event ids can contain it.
+    expect(seen.body).not.toContain('"number":666');
+    expect(seen.body).not.toContain("acme/secret");
     // The other repository's push does not add to this one, even when readable.
     expect((await row(ADMIN)).changes).toEqual(expected);
     // My changes agrees that #48 is there.
