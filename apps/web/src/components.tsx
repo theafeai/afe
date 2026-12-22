@@ -8,7 +8,9 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { useAccess } from "./access.tsx";
 import { ApiError, api } from "./api/client.ts";
+import { m3Api, observedLegend } from "./api/m3.ts";
 import type { ConnectionWithHealth, HealthState, ObservationMethod } from "./api/types.ts";
 import { formatDateTime, formatRelative, humanize } from "./format.ts";
 import { Link } from "./router.tsx";
@@ -202,7 +204,7 @@ function offState(statuses: readonly string[]): string {
  * observe now (AFE-119). Tools on screen whose connections are suspended, revoked,
  * pending or disconnected stay listed, after the others, in a secondary state with
  * the reason. Pass `connections` when the page has loaded them; otherwise the legend
- * loads them itself to know their status.
+ * loads them itself to know their status (for a managed user, from `/api/me`).
  */
 export function ToolLegend({
   sources,
@@ -215,12 +217,18 @@ export function ToolLegend({
   counts?: Readonly<Record<string, number>>;
   keys?: ReactNode;
 }) {
-  const loaded = useAsync(
-    (signal) => (connections ? Promise.resolve(null) : api.connections(signal)),
-    [connections === undefined],
+  const { managed } = useAccess();
+  const loaded = useAsync<readonly LegendConnection[] | null>(
+    async (signal) => {
+      if (connections) return null;
+      // The connections list is for administrators; a managed user gets the tools they may see.
+      if (managed) return observedLegend((await m3Api.me(signal)).observedTools);
+      const list = (await api.connections(signal)).connections;
+      return Array.isArray(list) ? list : null;
+    },
+    [connections === undefined, managed],
   );
-  const known: readonly LegendConnection[] | null =
-    connections ?? (Array.isArray(loaded.data?.connections) ? loaded.data.connections : null);
+  const known: readonly LegendConnection[] | null = connections ?? loaded.data ?? null;
   const shown = [...new Set(sources ?? known?.map((c) => c.source) ?? [])];
   const observing = new Set(known?.filter((c) => c.status === "active").map((c) => c.source));
   const off = (t: string) => known !== null && !observing.has(t);

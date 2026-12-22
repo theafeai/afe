@@ -220,7 +220,6 @@ export function Timeline() {
         </div>
       </header>
       <ToolLegend
-        sources={connections.data?.connections.map((c) => c.source) ?? []}
         keys={
           <span>
             <i className="key-gap" aria-hidden="true" />

@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ConnectionWithHealth } from "./api/types.ts";
 import { setFetch } from "./api/client.ts";
+import { AccessContext } from "./access.tsx";
 import { GapBanners, ToolLegend } from "./components.tsx";
 import { Router } from "./router.tsx";
 
@@ -128,5 +129,28 @@ describe("ToolLegend", () => {
     expect(await within(legend()).findByText("1 tool connected", { exact: false })).toBeTruthy();
     expect(item("ArgoCD").textContent).toContain("suspended");
     expect(item("Vercel").textContent).toContain("not connected");
+  });
+
+  it("shows a managed user the tools they may see, on pages that pass no connections", async () => {
+    const asked: string[] = [];
+    setFetch(async (input) => {
+      asked.push(String(input));
+      return Response.json({
+        observedTools: [
+          { tool: "github_actions", state: "observing" },
+          { tool: "argocd", state: "not_observing" },
+        ],
+      });
+    });
+    const session = { principal: { managedUser: true, roles: ["viewer"] } } as never;
+    render(
+      <AccessContext.Provider value={{ session, profile: null }}>
+        <ToolLegend />
+      </AccessContext.Provider>,
+    );
+    expect(await screen.findByText("1 tool connected", { exact: false })).toBeTruthy();
+    expect(item("GitHub Actions").className).not.toContain("lg-off");
+    expect(item("ArgoCD").textContent).toContain("not observing");
+    expect(asked.every((u) => u.includes("/api/me"))).toBe(true);
   });
 });

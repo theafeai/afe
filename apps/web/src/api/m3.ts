@@ -216,3 +216,14 @@ export const m3Api = {
   activity: (params: URLSearchParams, signal?: AbortSignal) =>
     request<ActivityPage>("GET", withQuery("/api/activity", params), undefined, signal),
 };
+
+/** `observedTools` as the legend reads connections; null when the server does not send it. */
+export function observedLegend(
+  observed: readonly ObservedTool[] | null | undefined,
+): { source: string; status: "active" | "not_observing" }[] | null {
+  if (!observed) return null;
+  return observed.map((t) => ({
+    source: webTool(t.tool),
+    status: t.state === "observing" ? "active" : "not_observing",
+  }));
+}

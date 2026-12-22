@@ -441,6 +441,7 @@ function EmptyMatrix({ connected, days }: { connected: boolean | null; days: num
 
 export function EnvironmentMatrix() {
   useDocumentTitle("Environments");
+  const { managed } = useAccess();
   const [params, setParams] = useSearchParams();
   const state = useAsync((s) => environmentsApi.state(s), []);
   const connections = useAsync((s) => api.connections(s), []);
@@ -507,7 +508,8 @@ export function EnvironmentMatrix() {
     selService && selEnv
       ? `${nameOf(data?.services, selService)} in ${nameOf(data?.environments, selEnv)}`
       : "";
-  const connected = connections.data ? connections.data.connections.length > 0 : null;
+  // A managed user's connections list is always empty, which says nothing about the tools.
+  const connected = connections.data && !managed ? connections.data.connections.length > 0 : null;
   const noMappingYet =
     data !== null &&
     data.cells.length > 0 &&
@@ -541,7 +543,7 @@ export function EnvironmentMatrix() {
           </button>
         </div>
       </header>
-      <ToolLegend sources={connections.data?.connections.map((c) => c.source) ?? []} />
+      <ToolLegend />
       <ScopeNotice />
 
       {!data && state.loading ? (

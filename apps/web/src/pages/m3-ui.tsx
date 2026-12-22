@@ -5,7 +5,7 @@
  */
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import type { ConnectionWithHealth } from "../api/types.ts";
-import { webTool, type ChangeAction, type ObservedTool } from "../api/m3.ts";
+import { observedLegend, type ChangeAction, type ObservedTool } from "../api/m3.ts";
 import type { LegendConnection } from "../components.tsx";
 import { icons } from "../icons.tsx";
 
@@ -37,10 +37,7 @@ export function legendTools(
   managed: boolean,
 ): LegendConnection[] {
   if (!managed || !observed) return legendConnections(connections);
-  return observed.map((t) => ({
-    source: webTool(t.tool),
-    status: t.state === "observing" ? "active" : "not_observing",
-  }));
+  return observedLegend(observed) ?? [];
 }
 
 /** The tools on screen for a set of connections, in a stable order, without repeats. */
