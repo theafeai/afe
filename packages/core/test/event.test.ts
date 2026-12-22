@@ -175,6 +175,14 @@ describe("helpers", () => {
     expect(repositoryKey(input)).toBe(expected);
   });
 
+  it("repositoryKey drops any run of trailing slashes, in linear time", () => {
+    expect(repositoryKey("https://github.com/acme/web.git///")).toBe("github.com/acme/web");
+    const slashes = "/".repeat(200_000);
+    const start = performance.now();
+    expect(repositoryKey(`a${slashes}b`)).toBe(`a${slashes}b`);
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
+
   it("knows the vocabulary", () => {
     expect(isKnownAction("argocd.sync.succeeded")).toBe(true);
     expect(isKnownAction("vercel.something.new")).toBe(false);

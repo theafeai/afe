@@ -43,7 +43,7 @@ function lit(v: string): string {
  */
 export function displayToolSql(a = "e"): string {
   const prefixes = GITHUB_ACTIONS_ACTION_PREFIXES.map(
-    (p) => `${a}.action LIKE '${lit(p).slice(1, -1).replace(/_/g, "\\_")}%' ESCAPE '\\'`,
+    (p) => `starts_with(${a}.action, ${lit(p)})`,
   ).join(" OR ");
   const login = `lower(${a}.data #>> '{deployment,creator,login}')`;
   const app = `COALESCE(
