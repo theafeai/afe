@@ -108,6 +108,12 @@ export {
   type MergedPullRequest,
 } from "./activity-query.ts";
 export {
+  carriedKey,
+  changesCarriedWith,
+  type CarriedChange,
+  type CarriedCommit,
+} from "./carried-changes.ts";
+export {
   changeMapping,
   countMappingServices,
   deleteMappingAuditOutboxEntry,

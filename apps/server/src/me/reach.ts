@@ -48,6 +48,8 @@ export interface Reach {
   };
   checks: { state: ChecksState; at: string | null; tool: DisplayTool | null };
   environments: EnvironmentReach[];
+  /** Arrived everywhere it is meant to end up (`shippedOf`). */
+  shipped: boolean;
 }
 
 /** Internal facts the caller turns into `actions[]`. */
@@ -66,6 +68,8 @@ export interface ReachInput {
   journeys: readonly Journey[];
   /** The organisation's environments visible to the reader, in the organisation's order. */
   environments: readonly EnvironmentRef[];
+  /** Ids of short-lived preview environments: never where a change is meant to end up. */
+  previews: ReadonlySet<string>;
   /** Environment ids the change's repository deploys to (in the reader's view). */
   repositoryEnvironments: ReadonlySet<string>;
   /** Environment id of a placement or deployment event, or null. */
@@ -305,7 +309,7 @@ export function reachOf(input: ReachInput): { reach: Reach; facts: ReachFacts } 
       };
   }
   return {
-    reach: { latest, checks, environments },
+    reach: { latest, checks, environments, shipped: shippedOf(environments, input.previews) },
     facts: {
       failedRuns,
       openWaits: openWaits.map((w) => ({ event: w.event, environmentIds: [w.env], on: w.on })),
@@ -313,19 +317,43 @@ export function reachOf(input: ReachInput): { reach: Reach; facts: ReachFacts } 
   };
 }
 
+/** The environments a change is expected in: its repository deploys there and they are not previews. */
+function expectedIn(
+  environments: readonly EnvironmentReach[],
+  previews: ReadonlySet<string>,
+): EnvironmentReach[] {
+  return environments.filter((e) => e.state !== "not_deployed_here" && !previews.has(e.id));
+}
+
+/**
+ * Shipped: reached in every production-like environment the change is
+ * expected in; when there is none, in every environment it is expected in. A
+ * change expected nowhere has not shipped. Previews never count.
+ */
+function shippedOf(
+  environments: readonly EnvironmentReach[],
+  previews: ReadonlySet<string>,
+): boolean {
+  const expected = expectedIn(environments, previews);
+  const production = expected.filter((e) => e.productionLike);
+  const required = production.length > 0 ? production : expected;
+  return required.length > 0 && required.every((e) => e.state === "reached");
+}
+
 /**
  * A change is settled (left out of `state=open`) when it is a closed,
- * unmerged pull request, or when nothing about it is still moving: checks
- * are not running or failing, no approval is open, and it has reached every
- * environment its repository deploys to.
+ * unmerged pull request, or when its checks are not running or failing and it
+ * has shipped, or its repository deploys nowhere (previews aside), so there is
+ * nothing left to wait for. An open pull request is never settled.
  */
 export function isSettled(
   reach: Reach,
+  previews: ReadonlySet<string>,
   closedUnmerged: boolean,
   openPullRequest: boolean,
 ): boolean {
   if (closedUnmerged) return true;
   if (openPullRequest) return false;
   if (reach.checks.state === "running" || reach.checks.state === "failed") return false;
-  return reach.environments.every((e) => e.state === "reached" || e.state === "not_deployed_here");
+  return reach.shipped || expectedIn(reach.environments, previews).length === 0;
 }

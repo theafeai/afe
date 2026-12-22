@@ -17,6 +17,7 @@ import {
   ingestEvent,
   listEventsByIds,
   storeCredential,
+  upsertConnection,
 } from "@afe/db";
 import { createTestPool, seedLegacyToolPolicy } from "@afe/db/testing";
 import * as toolAccess from "../src/auth/tool-accounts.ts";
@@ -25,6 +26,7 @@ import { createMappingModule } from "../src/mapping/index.ts";
 import { createCorrelationModule } from "../src/correlation/index.ts";
 import { createContainmentModule } from "../src/containment/index.ts";
 import { createMeModule } from "../src/me/index.ts";
+import { inferTenantSetup } from "../src/setup/inference.ts";
 import { eventsApiModule } from "../src/api/events.ts";
 import { activityApiModule } from "../src/api/activity.ts";
 
@@ -293,6 +295,7 @@ type Item = {
       current: boolean;
       productionLike: boolean;
     }[];
+    shipped: boolean;
   };
   actions: { id: string; allowed: boolean; reason?: string; target: Record<string, unknown> }[];
 };
@@ -762,5 +765,309 @@ describe("GET /api/me", () => {
     expect(unlinked.github).toEqual({ linked: false, login: null, id: null });
     expect(unlinked.hints.map((h: { code: string }) => h.code)).toEqual(["github_not_linked"]);
     expect((await get("/api/me/changes", bob.token)).json().items).toEqual([]);
+  });
+});
+
+/** Extra commits for the shipped, naming and tool tests. */
+const Z = sha("7"),
+  Q = sha("8"),
+  W = sha("9"),
+  P = "ab".repeat(20);
+
+async function add(...events: CanonicalEventInputLike[]) {
+  for (const e of events) expect((await ingestEvent(pool, "default", e)).event).toBeTruthy();
+}
+const changes = async (query = "?state=all") => {
+  const res = await get(`/api/me/changes${query}`, alice.token);
+  expect(res.statusCode, res.body).toBe(200);
+  return res.json().items as Item[];
+};
+
+/** One approval request naming several environments, as GitHub's webhook maps it. */
+function reviewOfMany(commit: string, envs: string[], minutesAgo: number): CanonicalEventInputLike {
+  const e = reviewRequested({ commit, env: "x", runId: 900, minutesAgo, reviewer: "lead" });
+  return {
+    ...e,
+    target: { ...e.target, environment: null },
+    correlation: { ...e.correlation, environments: envs },
+    data: { ...e.data, environments: envs },
+  };
+}
+
+describe("reach.shipped", () => {
+  it("is reached in every production-like environment the change is expected in", async () => {
+    // W skipped QA; it is live in both production environments.
+    await add(
+      run({ commit: W, minutesAgo: 50, runId: 91 }),
+      deploy({ commit: W, env: "live", minutesAgo: 49 }),
+      deploy({ commit: W, env: "eu-live", minutesAgo: 48 }),
+    );
+    const items = await changes();
+    expect(bySha(items, F)!.reach.shipped).toBe(true);
+    expect(envState(bySha(items, W), "qa")).toBe("not_yet");
+    expect(bySha(items, W)!.reach.shipped).toBe(true);
+    // Live but not EU live; waiting for approval; only on QA.
+    expect(bySha(items, M1)!.reach.shipped).toBe(false);
+    expect(bySha(items, C2)!.reach.shipped).toBe(false);
+    expect(bySha(items, X)!.reach.shipped).toBe(false);
+    // state=open agrees.
+    const open = await changes("");
+    expect(bySha(open, W)).toBeUndefined();
+    expect(bySha(open, M1)).toBeTruthy();
+  });
+
+  it("previews never hold a change back, inferred or not", async () => {
+    await add(
+      deploy({ commit: Q, env: "pr-7", minutesAgo: 40 }),
+      deploy({ commit: Q, env: "Preview – web", minutesAgo: 39 }),
+    );
+    for (const inferred of [false, true]) {
+      if (inferred) await inferTenantSetup(pool, "default");
+      const f = bySha(await changes(), F)!;
+      expect(f.reach.environments.filter((e) => e.state === "not_yet")).toHaveLength(2);
+      expect(f.reach.shipped, `inferred: ${inferred}`).toBe(true);
+      expect(bySha(await changes(""), F), `inferred: ${inferred}`).toBeUndefined();
+    }
+  });
+
+  it("without a production-like environment, needs every expected one; none at all is false", async () => {
+    grant(alice.user.id, ["acme/web", "acme/api", "acme/docs", "acme/lib"]);
+    await afe.context.access?.invalidate(pool, "default", alice.user.id);
+    await add(
+      run({ repo: "acme/api", commit: Z, minutesAgo: 45, runId: 92 }),
+      deploy({ repo: "acme/api", commit: Z, env: "sandbox", minutesAgo: 44 }),
+      run({ repo: "acme/docs", commit: Q, minutesAgo: 43, runId: 93 }),
+      run({ repo: "acme/lib", commit: W, minutesAgo: 42, runId: 94 }),
+      deploy({ repo: "acme/lib", commit: P, env: "pr-9", minutesAgo: 41 }),
+    );
+    let items = await changes();
+    expect(bySha(items, Z)!.reach.shipped).toBe(true);
+    // Nowhere to go, or only previews: not shipped, and nothing left to wait for.
+    expect(bySha(items, Q)!.reach.shipped).toBe(false);
+    expect(bySha(items, W)!.reach.shipped).toBe(false);
+    const open = await changes("");
+    for (const s of [Z, Q, W]) expect(bySha(open, s)).toBeUndefined();
+
+    await add(deploy({ repo: "acme/api", commit: P, env: "qa", minutesAgo: 30 }));
+    items = await changes();
+    expect(envState(bySha(items, Z), "qa")).toBe("not_yet");
+    expect(bySha(items, Z)!.reach.shipped).toBe(false);
+  });
+
+  it("a closed, unmerged pull request never shipped, wherever it was deployed", async () => {
+    await add(
+      pr({
+        number: 70,
+        action: "pull_request.opened",
+        head: P,
+        title: "Dropped",
+        minutesAgo: 30,
+      }),
+      deploy({ commit: P, env: "live", minutesAgo: 29 }),
+      deploy({ commit: P, env: "eu-live", minutesAgo: 28 }),
+    );
+    expect(bySha(await changes(), P)!.reach.shipped).toBe(true);
+    await add(
+      pr({
+        number: 70,
+        action: "pull_request.closed",
+        head: P,
+        title: "Dropped",
+        minutesAgo: 27,
+      }),
+    );
+    const item = bySha(await changes(), P)!;
+    expect(item.change.state).toBe("closed");
+    expect(item.reach.shipped).toBe(false);
+  });
+
+  it("counts a production environment that is only waiting for its first deployment", async () => {
+    await post("/api/mapping/environments", {
+      id: "apac",
+      name: "Live – APAC",
+      kind: "production",
+      order: 35,
+    });
+    await post("/api/mapping/rules", {
+      kind: "environment",
+      field: "github.environment",
+      match: "exact",
+      pattern: "apac",
+      targetId: "apac",
+    });
+    await add(reviewOfMany(F, ["apac"], 20));
+    const f = bySha(await changes(), F)!;
+    // In the organisation's order, under its display name.
+    expect(f.reach.environments.map((e) => e.name)).toEqual([
+      "QA",
+      "Live",
+      "EU live",
+      "Live – APAC",
+      "Sandbox",
+    ]);
+    expect(f.reach.environments.find((e) => e.id === "apac")).toMatchObject({
+      state: "waiting",
+      productionLike: true,
+    });
+    expect(f.reach.shipped).toBe(false);
+  });
+});
+
+describe("environment names keep their casing", () => {
+  const names = (i: Item | undefined) => i!.reach.environments.map((e) => e.name);
+
+  it("unmapped, inferred, and in Activity's approval rows", async () => {
+    await add(
+      run({ commit: W, minutesAgo: 50, runId: 95 }),
+      deploy({ commit: W, env: "Harbour – EU", minutesAgo: 49 }),
+      reviewOfMany(W, ["Harbour – APAC", "Harbour – EU"], 48),
+      reviewOfMany(F, ["Harbour – APAC", "Harbour – EU"], 47),
+      reviewOfMany(C2, ["Harbour – APAC", "Harbour – EU"], 46),
+    );
+    for (const inferred of [false, true]) {
+      if (inferred) await inferTenantSetup(pool, "default");
+      const w = names(bySha(await changes(), W));
+      expect(w.filter((x) => /harbour/i.test(x)).sort(), `inferred: ${inferred}`).toEqual([
+        "Harbour – APAC",
+        "Harbour – EU",
+      ]);
+      const rows = (await get("/api/activity?kind=approvals", alice.token)).json().items as {
+        title: string;
+      }[];
+      expect(rows.some((r) => r.title.includes("for Harbour – APAC, Harbour – EU"))).toBe(true);
+      expect(JSON.stringify(rows)).not.toContain("harbour");
+      // Configured names win over the tool's own.
+      expect(rows.some((r) => r.title.includes("approval requested for Live ·"))).toBe(true);
+    }
+    // Matching stays case-insensitive.
+    const filtered = await get(
+      `/api/activity?kind=approvals&environment=${encodeURIComponent("HARBOUR – apac")}`,
+      alice.token,
+    );
+    expect(filtered.json().items.length).toBeGreaterThan(0);
+  });
+});
+
+describe("GET /api/me observedTools", () => {
+  const tools = async (token: string) => {
+    const res = await get("/api/me", token);
+    expect(res.statusCode, res.body).toBe(200);
+    return res;
+  };
+  const connect = (source: string, externalId: string, status: "active" | "suspended") =>
+    upsertConnection(pool, "default", { source, externalId, name: `conn ${externalId}`, status });
+
+  it("administrators get every tool with a connection; managed users only what they can see", async () => {
+    const mine = await connect("github", "gh-mine", "active");
+    await connect("argocd", "argo-1", "active");
+    await connect("terraform", "tf-1", "suspended");
+    await add({ ...run({ commit: W, minutesAgo: 5, runId: 96 }), connectionId: mine.id });
+    expect((await tools(ADMIN)).json().observedTools).toEqual([
+      { tool: "github", state: "observing" },
+      { tool: "github_actions", state: "observing" },
+      { tool: "argocd", state: "observing" },
+      { tool: "terraform", state: "not_observing" },
+    ]);
+    const res = await tools(alice.token);
+    const seen = res.json().observedTools as { tool: string; state: string }[];
+    expect(seen.map((t) => t.tool)).toEqual(["github", "github_actions"]);
+    expect(seen[1]!.state).toBe("observing");
+    for (const t of seen) expect(Object.keys(t).sort()).toEqual(["state", "tool"]);
+    for (const hidden of ["argocd", "terraform", "conn ", mine.id])
+      expect(res.body).not.toContain(hidden);
+  });
+
+  it("a hidden repository's connection never shows, not even as a state", async () => {
+    const mine = await connect("github", "gh-mine", "suspended");
+    const secret = await connect("github", "gh-secret", "active");
+    await add(
+      { ...run({ commit: W, minutesAgo: 5, runId: 97 }), connectionId: mine.id },
+      {
+        ...run({ repo: "acme/secret", commit: S, minutesAgo: 4, runId: 98 }),
+        connectionId: secret.id,
+      },
+    );
+    expect((await tools(alice.token)).json().observedTools).toEqual([
+      { tool: "github", state: "not_observing" },
+      { tool: "github_actions", state: "not_observing" },
+    ]);
+    // The administrator sees that one GitHub connection is active.
+    expect((await tools(ADMIN)).json().observedTools[0]).toEqual({
+      tool: "github",
+      state: "observing",
+    });
+    // No access at all, or no linked account: no tools.
+    grant(alice.user.id, []);
+    await afe.context.access?.invalidate(pool, "default", alice.user.id);
+    expect((await tools(alice.token)).json().observedTools).toEqual([]);
+    const bob = await createLocalUser(pool, "default", "bob");
+    expect((await tools(bob.token)).json().observedTools).toEqual([]);
+  });
+});
+
+describe("a batch in Activity", () => {
+  const B1 = "c1".repeat(20),
+    B1a = "c2".repeat(20),
+    B1h = "c3".repeat(20),
+    B2 = "c4".repeat(20),
+    B2h = "c5".repeat(20),
+    DIRECT = "c6".repeat(20),
+    HID = "c7".repeat(20);
+
+  it("lists every change the deployment carried, as My changes does, and nothing hidden", async () => {
+    const merged = (repo: string, number: number, head: string, merge: string, ref: string) => {
+      const e = pr({
+        repo,
+        number,
+        action: "pull_request.merged",
+        head,
+        merge,
+        title: `PR ${number}`,
+        minutesAgo: 30,
+      });
+      return { ...e, data: { ...e.data, headRef: ref } };
+    };
+    const branchPush = push({ shas: [B1h, B1a], minutesAgo: 40 });
+    await add(
+      {
+        ...branchPush,
+        target: {
+          ...branchPush.target,
+          id: "acme/web:refs/heads/totals",
+          ref: "refs/heads/totals",
+        },
+        correlation: { ...branchPush.correlation, refs: ["refs/heads/totals"] },
+      },
+      merged("acme/web", 48, B1h, B1, "totals"),
+      merged("acme/web", 49, B2h, B2, "reasons"),
+      // One push to main: both merges (branch commits kept) and a direct commit.
+      push({ shas: [B2, B2h, B1, B1h, B1a, DIRECT], minutesAgo: 29, actor: other }),
+      deploy({ commit: B2, env: "qa", minutesAgo: 25 }),
+      // The same commit in a repository alice cannot read, with more in its push.
+      merged("acme/secret", 666, HID, HID, "x"),
+      push({ repo: "acme/secret", shas: [B2, HID, DIRECT], minutesAgo: 28 }),
+    );
+    const row = async (token: string) => {
+      const res = await get("/api/activity?kind=deployments", token);
+      expect(res.statusCode, res.body).toBe(200);
+      const items = res.json().items as {
+        changes: { repository: string; sha: string; number: number | null }[];
+      }[];
+      return { body: res.body, changes: items.find((i) => i.changes[0]?.sha === B2)!.changes };
+    };
+    const expected = [
+      { repository: "acme/web", sha: B2, number: 49, title: null },
+      { repository: "acme/web", sha: B1, number: 48, title: null },
+      { repository: "acme/web", sha: DIRECT, number: null, title: null },
+    ];
+    const seen = await row(alice.token);
+    expect(seen.changes).toEqual(expected);
+    expect(seen.body).not.toContain(HID);
+    expect(seen.body).not.toContain("666");
+    // The other repository's push does not add to this one, even when readable.
+    expect((await row(ADMIN)).changes).toEqual(expected);
+    // My changes agrees that #48 is there.
+    const mine = (await changes()).find((i) => i.change.number === 48);
+    expect(envState(mine, "qa")).toBe("reached");
   });
 });

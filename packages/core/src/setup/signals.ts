@@ -4,7 +4,7 @@
  * connector (pluggable: `inferSetup(..., { extractors })`). Extractors read
  * the canonical event only, never raw payloads.
  */
-import { observationsOf, type MappableEvent } from "../mapping/fields.ts";
+import { observationsOf, reportedEnvironmentNames, type MappableEvent } from "../mapping/fields.ts";
 import type { Gating } from "./types.ts";
 
 /** The parts of a stored event inference reads. `CanonicalEvent` satisfies it. */
@@ -30,6 +30,8 @@ export interface EnvironmentSignal {
   field: string;
   /** The environment name exactly as the tool reports it. */
   value: string;
+  /** `value` is only the lower-cased key: never preferred as the display name. */
+  caseLost?: boolean;
   /**
    * A deployment (or sync) to the environment, an approval wait, a protection
    * rule, or a run that names the environment without changing it (a
@@ -121,28 +123,23 @@ function genericDeployments(e: InferenceEvent, fields: readonly string[]): Envir
 
 /** GitHub: deployments, required-reviewer waits and protection rules. */
 export const githubSignals: SignalExtractor = (e) => {
-  const envs = [
-    ...new Set(
-      [e.target.environment, ...(e.correlation?.environments ?? [])].filter(
-        (x): x is string => typeof x === "string" && x.length > 0,
-      ),
-    ),
-  ];
+  const envs = reportedEnvironmentNames(e);
   if (
     e.action === "deployment.review_requested" ||
     e.action === "deployment.review_approved" ||
     e.action === "deployment.review_rejected"
   ) {
-    return envs.map((value) => ({
+    return envs.map(({ name, caseLost }) => ({
       source: "github",
       field: "github.environment",
-      value,
+      value: name,
+      ...(caseLost ? { caseLost } : {}),
       kind: "approval" as const,
       at: e.occurredAt,
     }));
   }
   if (e.action === "deployment.protection_rule_requested") {
-    const value = str(e.data?.environment) ?? envs[0];
+    const value = str(e.data?.environment) ?? envs[0]?.name;
     return value
       ? [
           {
@@ -156,8 +153,9 @@ export const githubSignals: SignalExtractor = (e) => {
       : [];
   }
   if (!isDeployment(e.action)) return [];
-  const value = e.target.environment ?? envs[0];
+  const value = e.target.environment ?? envs[0]?.name;
   if (!value) return [];
+  const caseLost = !e.target.environment && envs[0]?.caseLost === true;
   const d = obj(e.data?.deployment);
   const run = obj(e.data?.run);
   const runEvent = str(run?.event);
@@ -171,6 +169,7 @@ export const githubSignals: SignalExtractor = (e) => {
       source: "github",
       field: "github.environment",
       value,
+      ...(caseLost ? { caseLost } : {}),
       kind: "deployment",
       at: e.occurredAt,
       reached: e.action === "deployment.status_updated" && e.outcome === "succeeded",

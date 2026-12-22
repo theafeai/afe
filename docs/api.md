@@ -319,13 +319,19 @@ The feed is always newest first: `order=asc` is rejected.
   events that are not part of a larger object are their own activity. Rollup
   only ever counts events you can see that match the same filters.
 - **`title`** is plain text built from names the tools report. Render it as
-  text, never as markup.
+  text, never as markup. Environments appear under their display name (configured
+  or inferred), else as the tool spelled them; filtering by environment ignores case.
 - **`placement`**: service and environment names from the
   [mapping](environment-mapping.md), with `productionLike`; drift findings use
   the finding's placement; `null` when nothing is mapped (and for gaps).
-- **`changes`** (deployments only): the commits the deployment carried as the
-  tool reported them (up to 20), with the pull request whose merge commit it is
-  when Afe saw that merge. `title` is `null`: pull request titles and commit
+- **`changes`** (deployments only, up to 20): what the deployment carried. First
+  the commits the tool reported, each with the pull request whose merge commit it
+  is when Afe saw that merge. Then the rest of the batch: the other changes of the
+  push that commit was the head of, pull requests first, then commits no merged
+  pull request explains. Branch commits of a listed pull request are folded into it
+  when Afe saw the branch's pushes. Only pushes and pull requests you can see, in
+  the deployment's own repository, are used. Commits of earlier pushes that were
+  not deployed on their own are not listed. `title` is `null`: pull request titles and commit
   subjects are not stored.
 - **`drift`**: `{ severity: "warn" | "bad", summary }` for drift items
   (`high` and `critical` findings are `bad`), otherwise `null`.
@@ -405,6 +411,10 @@ only for repositories the caller can read. Responses are `no-store`.
   "principal": { "id": "…", "name": "Sam Torres", "admin": false },
   "github": { "linked": true, "login": "samt", "id": 123456 },
   "tools": [{ "tool": "github", "linked": true }],
+  "observedTools": [
+    { "tool": "github", "state": "observing" },
+    { "tool": "github_actions", "state": "observing" }
+  ],
   "hints": [{ "code": "missing_pull_requests_permission", "message": "…" }]
 }
 ```
@@ -412,6 +422,15 @@ only for repositories the caller can read. Responses are `no-store`.
 - `github.id` is the numeric GitHub user id from the linked identity; changes are
   matched by it, never by login. `linked` is false until GitHub is linked in Profile.
 - `tools`: the caller's tools in Source mode (administrators: GitHub only).
+- `observedTools`: the tools for the colour legend and tool chips, as
+  [display tools](#display-tool). `state` is `observing` while any of the tool's
+  connections is active, otherwise `not_observing` (suspended, revoked, pending or
+  disconnected). Administrators and viewers get every tool with a connection (a
+  GitHub connection brings both `github` and `github_actions`). Managed users get
+  only the tools of events they can see in the retention window, with the state of
+  the connections those events came through, so a tool, repository or connection
+  outside their access is never revealed. Connection names, ids and counts are never
+  returned.
 - `hints[].code`: `named_user_required` (no named Afe user, for example a viewer
   token), `github_not_linked`, `missing_pull_requests_permission` and
   `missing_contents_permission` (an active GitHub App installation lacks
@@ -479,7 +498,8 @@ is, so My changes and "only mine" never disagree.
             "tool": "github_actions",
             "current": false
           }
-        ]
+        ],
+        "shipped": false
       },
       "actions": [
         {
@@ -512,6 +532,12 @@ is, so My changes and "only mine" never disagree.
   approval the tool records), `failed`, `not_yet` (the repository deploys there,
   this change has not) or `not_deployed_here` (the repository does not deploy
   there). `current`: still live there.
+  `name` is the configured or inferred name, else the tool's own spelling.
+- `reach.shipped`: `reached` in every production-like environment the change is
+  expected in. An environment is expected unless it is `not_deployed_here` or a
+  short-lived preview. When no production-like environment is expected, every
+  expected one must be `reached`; when none is expected, `false`. Always `false` for
+  a closed, unmerged pull request.
 - `reach.latest.state`: `waiting` when an approval is open, otherwise the newest of
   `deployed`, `deploying`, `failed`, `building`, `built`; `not_started` when nothing
   is seen. `on.kind`: `person`, `team`, `tool` or `unknown`.
@@ -524,9 +550,9 @@ is, so My changes and "only mine" never disagree.
   event, `connectionId` the GitHub connection that observed it. `allowed` is a prediction from the
   caller's link, Afe policy and the reviewers GitHub listed; the action endpoints
   check live with GitHub.
-- `state=open` leaves out closed, unmerged pull requests and changes that have
-  reached every environment their repository deploys to with no checks running
-  or failing.
+- `state=open` leaves out closed, unmerged pull requests, and changes with no checks
+  running or failing that have shipped (`reach.shipped`) or whose repository deploys
+  nowhere but previews. An open pull request is always listed.
 - Ordering: newest activity first. `cursor` continues the same query (same
   parameters and access) pinned to `snapshotSeq`; a cursor from another query
   answers `400`. At most 200 changes are evaluated per request; `nextCursor`

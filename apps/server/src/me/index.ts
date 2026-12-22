@@ -6,7 +6,7 @@
  * Reference: docs/api.md "My changes".
  */
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { hasRole } from "@afe/core";
+import { DISPLAY_TOOLS, displayToolOf, hasRole, type DisplayTool } from "@afe/core";
 import { hasPermission, type GitHubConnectionConfig } from "@afe/connector-github";
 import { getUserToolPolicy, listConnections } from "@afe/db";
 import { canLinkAdminGitHub, githubUserId } from "../actions/github-identity.ts";
@@ -74,6 +74,49 @@ async function resolveMe(ctx: ServerContext, req: FastifyRequest): Promise<Resol
     login: identity.login,
     me: { tenantId, userId, subject: identity.subject, policy, githubLinked: true },
   };
+}
+
+export interface ObservedTool {
+  tool: DisplayTool;
+  state: "observing" | "not_observing";
+}
+
+/**
+ * The tools behind what the caller sees (the web's colour legend and tool
+ * chips), and whether Afe observes them now: true while any of the tool's
+ * connections is active. Unrestricted principals: every tool with a
+ * connection. Managed users: only the tools of events they can see, with the
+ * state of the connections those events came through, so another repository's
+ * tool or connection never shows, not even as a state.
+ */
+async function observedTools(ctx: ServerContext, req: FastifyRequest): Promise<ObservedTool[]> {
+  const tenantId = requestTenant(req);
+  const access = await requestEventAccess(ctx.pool, req, ctx);
+  if (access?.length === 0) return [];
+  const connections = await listConnections(ctx.pool, tenantId);
+  const observing = new Map<DisplayTool, boolean>();
+  const note = (tool: DisplayTool, active: boolean) =>
+    observing.set(tool, active || observing.get(tool) === true);
+  if (access === undefined) {
+    for (const c of connections) {
+      note(c.source, c.status === "active");
+      // A GitHub connection also brings GitHub Actions, its own tool on screen (AFE-105).
+      if (c.source === "github") note("github_actions", c.status === "active");
+    }
+  } else {
+    const active = new Set(connections.filter((c) => c.status === "active").map((c) => c.id));
+    const snap = await correlationService(ctx)?.snapshot(tenantId, access);
+    for (const e of snap?.events.values() ?? [])
+      if (e.source !== "afe")
+        note(displayToolOf(e), e.connectionId !== null && active.has(e.connectionId));
+  }
+  const rank = (t: DisplayTool) => {
+    const i = (DISPLAY_TOOLS as readonly string[]).indexOf(t);
+    return i < 0 ? DISPLAY_TOOLS.length : i;
+  };
+  return [...observing]
+    .sort(([a], [b]) => rank(a) - rank(b) || (a < b ? -1 : 1))
+    .map(([tool, on]) => ({ tool, state: on ? "observing" : "not_observing" }));
 }
 
 function single(q: Record<string, unknown>, key: string): string | undefined {
@@ -167,6 +210,7 @@ export function createMeModule(): ConnectorModule {
             id: id !== null && Number.isSafeInteger(id) ? id : null,
           },
           tools,
+          observedTools: await observedTools(ctx, req),
           hints: hints.map((code) => ({ code, message: HINTS[code] })),
         };
       });

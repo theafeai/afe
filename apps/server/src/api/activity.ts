@@ -23,7 +23,14 @@ import {
   type CanonicalEvent,
   type JsonObject,
 } from "@afe/core";
-import { mergedPullRequestsForCommits, queryActivity, relatedActivityEvents } from "@afe/db";
+import { reportedEnvironmentNames } from "@afe/core/mapping";
+import {
+  carriedKey,
+  changesCarriedWith,
+  mergedPullRequestsForCommits,
+  queryActivity,
+  relatedActivityEvents,
+} from "@afe/db";
 import { requestEventAccess } from "../auth/permissions.ts";
 import { requestTenant } from "../auth/index.ts";
 import { myGitHubId } from "../me/identity.ts";
@@ -32,7 +39,7 @@ import type { PlacementView } from "../mapping/service.ts";
 import { BadRequest, pageParams, sendError, single } from "./events.ts";
 
 const EXTRA_PARAMS = ["order", "limit", "cursor", "kind", "me"] as const;
-/** Most commits listed per deployment item. */
+/** Most changes listed per deployment item. */
 const MAX_CHANGES = 20;
 
 export interface ActivityItem {
@@ -168,7 +175,12 @@ function deployPhrase(e: CanonicalEvent): [string, string] {
 }
 
 /** A plain-text headline. Built from tool-reported names: render it as text, never markup. */
-function titleOf(e: CanonicalEvent, kind: ActivityKind, placement: Placement): string {
+function titleOf(
+  e: CanonicalEvent,
+  kind: ActivityKind,
+  placement: Placement,
+  approvalEnvironments: readonly string[],
+): string {
   const t = e.target;
   const repo = t.repository;
   const env = placement?.environment ?? t.environment ?? null;
@@ -203,7 +215,7 @@ function titleOf(e: CanonicalEvent, kind: ActivityKind, placement: Placement): s
       return at(`release ${t.name ?? t.id}`);
     }
     case "approvals": {
-      const envs = (e.correlation.environments ?? []).join(", ") || env || "an environment";
+      const envs = approvalEnvironments.join(", ") || env || "an environment";
       const verb =
         e.action === "deployment.review_approved"
           ? "approved"
@@ -331,6 +343,52 @@ export function createActivityApiModule(): ConnectorModule {
             .flatMap((l) => (l.event.correlation.commitShas ?? []).slice(0, MAX_CHANGES));
           const merged = await mergedPullRequestsForCommits(ctx.pool, tenantId, deployShas, access);
 
+          const carried = await changesCarriedWith(
+            ctx.pool,
+            tenantId,
+            latest
+              .filter((l) => kindOf.get(l.id) === "deployments")
+              .flatMap((l) =>
+                (l.event.correlation.commitShas ?? []).slice(0, MAX_CHANGES).flatMap((sha) =>
+                  (l.event.correlation.repositories ?? []).map((repository) => ({
+                    repository,
+                    sha,
+                  })),
+                ),
+              ),
+            access,
+          );
+
+          // Approvals name one or more environments: each by its display name,
+          // else as the tool spelled it.
+          const approvalNames = latest
+            .filter((l) => kindOf.get(l.id) === "approvals")
+            .flatMap(({ event: e }) =>
+              reportedEnvironmentNames(e).map(({ name }, i) => ({
+                eventId: e.id,
+                name,
+                event: {
+                  ...e,
+                  id: `${e.id}#${i}`,
+                  target: { ...e.target, environment: name },
+                  correlation: { ...e.correlation, environments: [name] },
+                } as CanonicalEvent,
+              })),
+            );
+          const approvalPlacements = ctx.mapping
+            ? await ctx.mapping.placements(
+                tenantId,
+                approvalNames.map((a) => a.event),
+              )
+            : null;
+          const approvalEnvironments = new Map<string, string[]>();
+          for (const a of approvalNames) {
+            const name = approvalPlacements?.get(a.event.id)?.environment?.name ?? a.name;
+            const names = approvalEnvironments.get(a.eventId) ?? [];
+            if (!names.includes(name)) names.push(name);
+            approvalEnvironments.set(a.eventId, names);
+          }
+
           const changesOf = (e: CanonicalEvent): ActivityItem["changes"] => {
             const repos = e.correlation.repositories ?? [];
             const repo =
@@ -340,7 +398,7 @@ export function createActivityApiModule(): ConnectorModule {
               return m ? [{ repository: displayRepository(m[1]!), number: Number(m[2]) }] : [];
             });
             const shas = (e.correlation.commitShas ?? []).slice(0, MAX_CHANGES);
-            return shas.map((sha) => {
+            const own = shas.map((sha) => {
               const pr = merged.get(sha) ?? (shas.length === 1 && prs.length === 1 ? prs[0] : null);
               return {
                 repository: pr?.repository ?? repo,
@@ -350,6 +408,24 @@ export function createActivityApiModule(): ConnectorModule {
                 title: null,
               };
             });
+            // The rest of a batch: other visible changes of the same push.
+            const seen = new Set(own.flatMap((c) => [c.sha, `${c.repository}#${c.number}`]));
+            const batch: ActivityItem["changes"] = [];
+            for (const sha of shas)
+              for (const repository of repos)
+                for (const c of carried.get(carriedKey({ repository, sha })) ?? []) {
+                  const pr = c.pullRequest;
+                  const id = pr ? `${pr.repository}#${pr.number}` : c.sha;
+                  if (seen.has(id) || seen.has(c.sha)) continue;
+                  seen.add(id).add(c.sha);
+                  batch.push({
+                    repository: pr?.repository ?? repo,
+                    sha: c.sha,
+                    number: pr?.number ?? null,
+                    title: null,
+                  });
+                }
+            return [...own, ...batch].slice(0, MAX_CHANGES);
           };
 
           const items: ActivityItem[] = latest.map(({ id, event: e, list }) => {
@@ -371,7 +447,7 @@ export function createActivityApiModule(): ConnectorModule {
               kind,
               tool: displayToolOf(e),
               action: e.action,
-              title: titleOf(e, kind, placement),
+              title: titleOf(e, kind, placement, approvalEnvironments.get(e.id) ?? []),
               outcome: e.outcome,
               occurredAt: e.occurredAt,
               firstAt,

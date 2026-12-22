@@ -32,6 +32,8 @@ import {
   containmentCandidates,
   type Journey,
 } from "@afe/core/correlation";
+import { reportedEnvironmentNames } from "@afe/core/mapping";
+import { isPreviewName } from "@afe/core/setup";
 import { displayTitle } from "@afe/connector-github";
 import {
   getLatestSeq,
@@ -396,6 +398,12 @@ function decodeCursor(raw: string, fp: string): Cursor {
 interface EnvironmentIndex {
   /** Mapped environments seen in the reader's view, in the organisation's order. */
   ordered: EnvironmentRef[];
+  /** Every configured or inferred environment, in the organisation's order. */
+  configured: EnvironmentRef[];
+  /** Ids of short-lived preview environments among them. */
+  previews: Set<string>;
+  /** Unmapped environments seen in the reader's view, by id. */
+  unmapped: Map<string, EnvironmentRef>;
   /** Environment id of each target key (mapped id, or `_unmapped:<tool name>`). */
   ofState: Map<string, EnvironmentRef>;
   /** Repository key → environment ids it is placed in. */
@@ -415,8 +423,9 @@ async function environmentIndex(
   snap: Snapshot,
 ): Promise<EnvironmentIndex> {
   const m = ctx.mapping as Partial<MappingService> | undefined;
-  const configured = m?.load
-    ? [...(await m.load(tenantId)).config.environments]
+  const loaded = m?.load ? await m.load(tenantId) : null;
+  const configured = loaded
+    ? [...loaded.config.environments]
         .sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1))
         .map((e) => ({
           id: e.id,
@@ -424,6 +433,22 @@ async function environmentIndex(
           productionLike: e.productionLike ?? e.kind === "production",
         }))
     : [];
+  const previews = new Set(
+    (loaded?.config.environments ?? []).filter((e) => e.kind === "preview").map((e) => e.id),
+  );
+  for (const e of loaded?.setup.environments ?? []) {
+    // A name only says "preview" for an environment the organisation has not described itself.
+    const shortLived = e.productionLike.inferred?.evidence.some(
+      (x) => x.rule === "productionLike.short_lived",
+    );
+    if (
+      e.family ||
+      (e.origin === "inferred" &&
+        !e.productionLike.value &&
+        (shortLived || isPreviewName(e.name.value)))
+    )
+      previews.add(e.id);
+  }
   const states = snap.graph.environments;
   const records = states.map((s) => snap.events.get(s.current.eventId)!).filter(Boolean);
   const placements = ctx.mapping
@@ -432,10 +457,19 @@ async function environmentIndex(
   const byId = new Map(configured.map((e) => [e.id, e]));
   const ofState = new Map<string, EnvironmentRef>();
   const seen = new Set<string>();
+  const unmapped = new Map<string, EnvironmentRef>();
   const ofRepository = new Map<string, Set<string>>();
   for (const s of states) {
     const mapped = placements.get(s.current.eventId)?.environment?.id;
-    const ref = (mapped && byId.get(mapped)) || unmappedRef(s.environment);
+    let ref = mapped ? byId.get(mapped) : undefined;
+    if (!ref) {
+      // `s.environment` is lower-cased for matching; show the tool's own spelling.
+      const current = snap.events.get(s.current.eventId);
+      const spelled = current && reportedEnvironmentNames(current)[0]?.name;
+      const own = unmappedRef(spelled?.toLowerCase() === s.environment ? spelled : s.environment);
+      ref = unmapped.get(own.id) ?? own;
+      unmapped.set(ref.id, ref);
+    }
     ofState.set(s.key, ref);
     seen.add(ref.id);
     for (const p of s.history) {
@@ -453,11 +487,20 @@ async function environmentIndex(
     }
   }
   const ordered = configured.filter((e) => seen.has(e.id));
+  // Names that differ only in case are different environments: never guess between them.
+  const byName = new Map<string, EnvironmentRef[]>();
+  for (const e of configured) {
+    const key = e.name.toLowerCase();
+    byName.set(key, [...(byName.get(key) ?? []), e]);
+  }
   return {
     ordered,
+    configured,
+    previews,
+    unmapped,
     ofState,
     ofRepository,
-    byName: new Map(configured.map((e) => [e.name.toLowerCase(), e])),
+    byName: new Map([...byName].flatMap(([k, list]) => (list.length === 1 ? [[k, list[0]!]] : []))),
   };
 }
 
@@ -538,7 +581,7 @@ async function reachFor(
   envs: EnvironmentIndex,
   change: Change,
   journeys: Journey[],
-): Promise<{ reach: Reach; facts: ReachFacts }> {
+): Promise<{ reach: Reach; facts: ReachFacts; previews: ReadonlySet<string> }> {
   const stepIds = new Set(journeys.flatMap((j) => j.steps.map((s) => s.eventId)));
   const placementIds = new Set(
     journeys.flatMap((j) => j.environments.map((e) => e.placementEventId)),
@@ -553,17 +596,22 @@ async function reachFor(
       !WAIT_ACTIONS.has(e.action),
   );
   const waits = steps.filter((e) => WAIT_ACTIONS.has(e.action));
+  const details = new Map(
+    (
+      await listEventsByIds(
+        ctx.pool,
+        tenantId,
+        [...waits.map((e) => e.id), ...placementIds, ...deploys.map((e) => e.id)],
+        access,
+      )
+    ).map((e) => [e.id, e]),
+  );
   // Resolve non-placement deployments, and each environment name an approval names.
   const synthetic: CanonicalEvent[] = [];
   const nameIds: { eventId: string; name: string; id: string }[] = [];
   for (const e of waits) {
-    const names = new Set(
-      [e.target.environment, ...(e.correlation.environments ?? [])].filter(
-        (n): n is string => typeof n === "string" && n.length > 0,
-      ),
-    );
     let i = 0;
-    for (const name of names) {
+    for (const { name } of reportedEnvironmentNames(details.get(e.id) ?? e)) {
       const id = `${e.id}#${i++}`;
       nameIds.push({ eventId: e.id, name, id });
       synthetic.push(
@@ -580,12 +628,16 @@ async function reachFor(
     ? await ctx.mapping.placements(tenantId, [...deploys.map(asMappable), ...synthetic])
     : new Map();
   const visible = new Map(envs.ordered.map((e) => [e.id, e]));
+  const configured = new Map(envs.configured.map((e) => [e.id, e]));
   const refOf = (mappedId: string | undefined, raw: string | null | undefined) => {
-    if (mappedId && visible.has(mappedId)) return visible.get(mappedId)!;
+    // The reader sees this event, so also the environment it is placed in, even
+    // when nothing has been deployed there yet (a first approval wait).
+    if (mappedId && configured.has(mappedId)) return configured.get(mappedId)!;
     if (!raw) return null;
-    return envs.byName.get(raw.toLowerCase()) && visible.has(envs.byName.get(raw.toLowerCase())!.id)
-      ? envs.byName.get(raw.toLowerCase())!
-      : unmappedRef(raw);
+    const named = envs.byName.get(raw.toLowerCase());
+    if (named && visible.has(named.id)) return named;
+    const own = unmappedRef(raw);
+    return envs.unmapped.get(own.id) ?? own;
   };
   const eventEnv = new Map<string, EnvironmentRef>();
   for (const e of deploys) {
@@ -620,21 +672,18 @@ async function reachFor(
   for (const ref of envs.ofState.values())
     if (ref.id.startsWith(`${UNMAPPED}:`) && repoEnvs.has(ref.id)) add(ref);
 
-  const details = new Map(
-    (
-      await listEventsByIds(
-        ctx.pool,
-        tenantId,
-        [...waits.map((e) => e.id), ...placementIds, ...deploys.map((e) => e.id)],
-        access,
-      )
-    ).map((e) => [e.id, e]),
-  );
-  return reachOf({
+  const rank = new Map(envs.configured.map((e, i) => [e.id, i]));
+  list.sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity) || 0);
+  const previews = new Set([
+    ...envs.previews,
+    ...list.filter((e) => !rank.has(e.id) && isPreviewName(e.name)).map((e) => e.id),
+  ]);
+  const result = reachOf({
     graph: snap.graph,
     commits: change.commits,
     journeys,
     environments: list,
+    previews,
     repositoryEnvironments: repoEnvs,
     environmentOf: (eventId) => {
       const st = snap.graph.placements.get(eventId)?.state;
@@ -644,6 +693,8 @@ async function reachFor(
     environmentsOfWait: (eventId) => (waitEnvs.get(eventId) ?? []).map((r) => r.id),
     details,
   });
+  if (change.closedUnmerged) result.reach.shipped = false;
+  return { ...result, previews };
 }
 
 // --- Actions -------------------------------------------------------------------
@@ -822,9 +873,20 @@ export async function myChanges(
     scanned++;
     last = change;
     const journeys = await journeysOf(snap, change, deps.hook, tenantId, budget);
-    const { reach, facts } = await reachFor(ctx, tenantId, access, snap, envs, change, journeys);
+    const { reach, facts, previews } = await reachFor(
+      ctx,
+      tenantId,
+      access,
+      snap,
+      envs,
+      change,
+      journeys,
+    );
     for (const e of reach.environments) names.set(e.id, e.name);
-    if (q.state === "open" && isSettled(reach, change.closedUnmerged, change.openPullRequest))
+    if (
+      q.state === "open" &&
+      isSettled(reach, previews, change.closedUnmerged, change.openPullRequest)
+    )
       continue;
     items.push({
       change: {
