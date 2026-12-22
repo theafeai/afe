@@ -30,6 +30,7 @@ import {
   type MatrixCell,
   type ServiceColumn,
 } from "../api/environments.ts";
+import { shownTool } from "../api/m3.ts";
 import {
   Empty,
   ErrorBox,
@@ -90,12 +91,13 @@ function CellButton({
   onFocusPos: () => void;
 }) {
   const p = cell.live;
+  const tool = shownTool(p);
   const label = liveLabel(p);
   const certainty = certaintyOf(cell.live.attribution);
   const evidence = p.commits[0]?.via ?? p.notes[0];
   const uncertain = certainty.level === "ambiguous" || certainty.level === "unknown";
   const others = cell.targets.length - 1 + cell.targetsOmitted;
-  const target = `${toolLabel(p.source)} · ${p.label}${
+  const target = `${toolLabel(tool)} · ${p.label}${
     others > 0 ? ` · +${others} more target${others > 1 ? "s" : ""}` : ""
   }`;
   const note =
@@ -121,8 +123,8 @@ function CellButton({
     <button
       type="button"
       ref={setRef}
-      className={`env-cell env-cell-${certainty.level}${cell.gap.flagged ? " env-cell-gap" : ""} t-${p.source}`}
-      data-tool={p.source}
+      className={`env-cell env-cell-${certainty.level}${cell.gap.flagged ? " env-cell-gap" : ""} t-${tool}`}
+      data-tool={tool}
       data-r={pos[0]}
       data-c={pos[1]}
       tabIndex={active ? 0 : -1}
@@ -153,8 +155,8 @@ function CellButton({
           </span>
         )}
         <span aria-hidden="true">·</span>
-        <span className="env-cell-tool" title={toolLabel(p.source)}>
-          {cellToolLabel(p.source)}
+        <span className="env-cell-tool" title={toolLabel(tool)}>
+          {cellToolLabel(tool)}
         </span>
       </span>
       <span className="env-sr">

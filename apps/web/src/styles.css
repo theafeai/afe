@@ -200,6 +200,7 @@
   --content-w: 1200px;
   --topbar-h: 0px;
   --sticky-top: 0px;
+  --legend-h: 0px; /* the sticky legend's height while one is shown (ToolLegend sets it) */
 
   font-family: var(--font);
   font-size: var(--fs-base);
@@ -516,12 +517,18 @@ body::before {
    blurred layers on a screen (sidebar, one panel set, one overlay); blur is never on
    rows or cells, only on their container. */
 .glass-1,
-.sidebar,
-.legend::before,
-.day-heading {
+.sidebar {
   background: var(--glass-1);
   -webkit-backdrop-filter: var(--glass-blur-1);
   backdrop-filter: var(--glass-blur-1);
+}
+/* The sticky legend is chrome that content scrolls under, solid production chips
+   included, so it reads like a floating overlay: the overlay fill and blur, and the
+   overlay's secondary and muted text (on .legend, below). */
+.legend::before {
+  background: var(--glass-3);
+  -webkit-backdrop-filter: var(--glass-blur-3);
+  backdrop-filter: var(--glass-blur-3);
 }
 .glass-2,
 .card,
@@ -549,9 +556,18 @@ body::before {
   border-radius: var(--radius-xl);
   box-shadow: var(--glass-edge), var(--glass-shadow-lift);
 }
+/* Repeated panels (a list of cards, a panel per day) do not blur one by one: at most
+   three layers blur per screen (ADR 0022). They keep the .glass-2 fill, sheen, rim, edge
+   and shadow, and the ambient light, already soft, shows through. */
+.glass-set .glass-2 {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
 /* Floating overlays darken (light) or lighten (dark) their secondary and muted text:
-   see --overlay-text-2. Body, status (on tiles) and tool badges are unchanged. */
+   see --overlay-text-2. Body, status (on tiles) and tool badges are unchanged. The
+   sticky legend does the same. */
 .glass-3,
+.legend,
 .toast,
 .legend-pop,
 .gap-pop,
@@ -577,7 +593,6 @@ body::before {
   .glass-1,
   .sidebar,
   .legend::before,
-  .day-heading,
   .glass-2,
   .card,
   .table-wrap,
@@ -598,7 +613,6 @@ body::before {
   .glass-1,
   .sidebar,
   .legend::before,
-  .day-heading,
   .glass-2,
   .card,
   .table-wrap,
@@ -1785,9 +1799,12 @@ legend {
   background: transparent;
   color: var(--muted);
 }
-.empty h3 {
+/* One look at every heading level (Empty's `heading`). */
+.empty .empty-title {
   margin: 0 0 var(--space-1);
   font-size: var(--fs-lg);
+  font-weight: 600;
+  letter-spacing: -0.011em;
 }
 .empty p {
   color: var(--text-2);
@@ -1952,8 +1969,9 @@ legend {
 /* The tool legend (ToolLegend, ADR 0021 decision 3, ADR 0022): one line of chrome glass,
    sticky under the page title on every screen that colour-codes tools. Lists only the
    connected tools, each with its logo, name and stroke swatch; the screen's other
-   keys and Afe's sit behind the "Key" disclosure. It never wraps: when the tools do
-   not fit, their row scrolls sideways and "Key" stays in place.
+   keys and Afe's sit behind the "Key" disclosure. Every tool shows: the tools wrap to
+   another line when they do not fit. On a tablet or phone they are one strip that scrolls
+   sideways, fading on the side that has more, and "Key" stays in place.
    The glass is painted by ::before, not by .legend itself: an element with a
    backdrop-filter is the backdrop root of its descendants, so the Key popover inside
    it could not blur what lies under it (the matrix head showed through). */
@@ -2001,15 +2019,12 @@ legend {
 }
 .legend-tools {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   min-width: 0;
   gap: 6px;
   list-style: none;
-  /* Room for the pills' hover ring inside the scrolling row, without adding height. */
-  margin: -3px;
-  padding: 3px;
-  overflow-x: auto;
-  scrollbar-width: none;
+  margin: 0;
+  padding: 0;
 }
 .legend-tools > * {
   flex: none;
@@ -2140,6 +2155,47 @@ legend {
   outline: 1px solid var(--warn);
 }
 
+/* Tighter, so that the five tools of a full setup keep to one line at 1280. */
+@media (max-width: 1360px) {
+  .legend {
+    column-gap: var(--space-2);
+  }
+  .lg {
+    gap: 0.375rem;
+    padding-right: var(--space-2);
+  }
+  .lg-sw {
+    width: 0.875rem;
+  }
+}
+/* Below desktop width the wrapped tools would pin too much of the screen: one strip. */
+@media (max-width: 1200px) {
+  .legend-tools {
+    flex-wrap: nowrap;
+    /* Room for the pills' hover ring inside the scrolling row, without adding height. */
+    margin: -3px;
+    padding: 3px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .legend-tools[data-more-after] {
+    -webkit-mask-image: linear-gradient(270deg, transparent, black 40px);
+    mask-image: linear-gradient(270deg, transparent, black 40px);
+  }
+  .legend-tools[data-more-before] {
+    -webkit-mask-image: linear-gradient(90deg, transparent, black 40px);
+    mask-image: linear-gradient(90deg, transparent, black 40px);
+  }
+  .legend-tools[data-more-before][data-more-after] {
+    -webkit-mask-image: linear-gradient(
+      90deg,
+      transparent,
+      black 40px calc(100% - 40px),
+      transparent
+    );
+    mask-image: linear-gradient(90deg, transparent, black 40px calc(100% - 40px), transparent);
+  }
+}
 @media (max-width: 640px) {
   .legend {
     gap: var(--space-2);
@@ -2148,14 +2204,6 @@ legend {
   }
   .legend-title {
     display: none;
-  }
-  .lg {
-    flex: none;
-    gap: 0.375rem;
-    padding-right: var(--space-2);
-  }
-  .lg-sw {
-    width: 0.875rem;
   }
 }
 
@@ -2438,9 +2486,13 @@ a.alert-badge:hover {
 }
 
 /* Timeline ------------------------------------------------------------------- */
+/* A sticky day pins under the legend. Rows with solid chips scroll behind it, so it is a
+   solid pill with a glass edge: no blur of its own, and its text never depends on them. */
 .day-heading {
   position: sticky;
-  top: var(--sticky-top);
+  top: calc(var(--sticky-top) + var(--legend-h) + var(--space-5));
+  background: var(--surface);
+  box-shadow: var(--glass-edge);
   width: fit-content;
   margin: var(--space-6) 0 var(--space-2);
   padding: var(--space-1) var(--space-3);
@@ -2449,6 +2501,7 @@ a.alert-badge:hover {
   font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--text-2);
+  letter-spacing: -0.011em;
   z-index: 2;
 }
 .events {
@@ -2729,6 +2782,11 @@ a.alert-badge:hover {
     border-right: none;
     border-bottom: 1px solid var(--glass-border);
     gap: 0;
+    /* Content scrolls under the bar and its open menu here, as under the legend: the
+       overlay fill, through the token so the forced-colors fallback still wins. */
+    --sidebar: var(--glass-3);
+    --text-2: var(--overlay-text-2);
+    --muted: var(--overlay-muted);
   }
   .sidebar-top {
     height: var(--topbar-h);

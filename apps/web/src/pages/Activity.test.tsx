@@ -258,7 +258,7 @@ describe("navigation and old addresses (AFE-103, AFE-104)", () => {
   it("shows a page-not-found with the way home", async () => {
     window.history.replaceState(null, "", "/nowhere");
     render(<App />);
-    expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Page not found", level: 1 })).toBeTruthy();
     const main = screen.getByRole("main");
     expect(within(main).getByRole("link", { name: "My changes" }).getAttribute("href")).toBe("/");
     expect(within(main).getByRole("link", { name: "Activity" }).getAttribute("href")).toBe(

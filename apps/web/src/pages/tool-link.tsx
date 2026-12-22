@@ -46,6 +46,7 @@ export function ToolPageError({
     );
   return (
     <Empty
+      heading="h2"
       icon={icons.profile}
       title={
         link.reason === "named_user_required"

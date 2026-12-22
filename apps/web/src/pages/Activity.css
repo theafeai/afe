@@ -78,10 +78,6 @@
 }
 
 /* The feed: day headings, then a glass panel (.glass-2) of rows on a spine. */
-/* The day pins under the sticky legend, not behind it. */
-.legend ~ .act-feed .day-heading {
-  top: calc(var(--sticky-top) + 68px);
-}
 .act-list {
   position: relative;
   list-style: none;
@@ -245,7 +241,7 @@
 
 @media (max-width: 640px) {
   /* The rows start at the panel's edge here, so a pinned day would cover them. */
-  .legend ~ .act-feed .day-heading {
+  .act-feed .day-heading {
     position: static;
   }
   .act-frow .field {

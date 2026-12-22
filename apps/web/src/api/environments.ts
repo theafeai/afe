@@ -59,6 +59,8 @@ export interface PlacementSummary {
   eventId: string;
   at: string;
   source: string;
+  /** The tool it is shown as (AFE-105), e.g. `github_actions`; see `shownTool`. */
+  tool?: string;
   action: string;
   kind: PlacementKind;
   how: string;
@@ -134,6 +136,8 @@ export interface EnvironmentStateResponse {
 export interface EventSummary {
   id: string;
   source: string;
+  /** The tool it is shown as (AFE-105), e.g. `github_actions`; see `shownTool`. */
+  tool?: string;
   action: string;
   at: string;
   outcome: string;

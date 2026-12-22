@@ -54,7 +54,7 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 const row = async (title: string) =>
-  (await screen.findByRole("heading", { name: title, level: 3 })).closest("article")!;
+  (await screen.findByRole("heading", { name: title, level: 2 })).closest("article")!;
 
 describe("My changes (AFE-103)", () => {
   it("is home: the first nav item, with the live indicator and the legend", async () => {
@@ -349,6 +349,16 @@ describe("change state", () => {
     expect(headline(deploying!, "maya-k", NOW).text).toMatch(
       /^Live in prod-us since .* · deploying to prod-eu now$/,
     );
+    // A sentence starts with a capital; the environment keeps its own name (QA F7).
+    const first = {
+      ...deploying!,
+      reach: {
+        ...deploying!.reach,
+        latest: { state: "deploying" as const, environment: "staging-eu" },
+        environments: [],
+      },
+    };
+    expect(headline(first, "maya-k", NOW).text).toBe("Deploying to staging-eu now");
     const unknown = {
       ...waiting!,
       reach: { ...waiting!.reach, latest: { state: "waiting" as const, environment: "prod-us" } },

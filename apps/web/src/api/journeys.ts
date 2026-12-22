@@ -26,6 +26,8 @@ export interface CorrelationWindow {
 export interface EventSummary {
   id: string;
   source: string;
+  /** The tool it is shown as (AFE-105), e.g. `github_actions`; see `shownTool`. */
+  tool?: string;
   action: string;
   at: string;
   outcome: string;

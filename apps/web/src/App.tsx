@@ -84,7 +84,7 @@ export function Routes() {
     return <ConnectionDetail key={m.id} id={m.id!} />;
   return (
     <div className="page">
-      <Empty title="Page not found" icon={icons.search}>
+      <Empty heading="h1" title="Page not found" icon={icons.search}>
         <p>
           This address is not a page in Afe. Your changes are on <Link to="/">My changes</Link>, and
           everything your tools did is in <Link to="/activity">Activity</Link>.

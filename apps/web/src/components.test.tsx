@@ -90,11 +90,19 @@ describe("ToolLegend", () => {
         ]}
       />,
     );
-    expect(legend().textContent).toContain("no tools connected");
+    expect(legend().textContent).toContain("none observing now");
     expect(legend().textContent).not.toMatch(/\d tools? connected/);
     expect(item("GitHub").className).toContain("lg-off");
     expect(item("GitHub").textContent).toContain("suspended");
     expect(item("Vercel").textContent).toContain("disconnected");
+  });
+
+  it("shows a GitHub connection's Actions as their own tool, as the matrix does", async () => {
+    setFetch(async () => Response.json({ connections: [conn("1", "github", "acme", false)] }));
+    render(<ToolLegend />);
+    const region = await screen.findByRole("region", { name: "Legend" });
+    expect(await within(region).findByText("2 tools connected", { exact: false })).toBeTruthy();
+    expect(item("GitHub Actions").getAttribute("class")).toContain("t-ghactions");
   });
 
   it("counts tools with an active connection and lists the others after them", () => {

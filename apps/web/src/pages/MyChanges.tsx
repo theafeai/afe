@@ -150,7 +150,10 @@ export function headline(
         text: `Live in ${env || "every environment it goes to"}${since(latest.since)}`,
       };
     case "deploying":
-      return { tone: "live", text: `${liveText}deploying to ${env || "the next environment"} now` };
+      return {
+        tone: "live",
+        text: `${liveText}${liveText ? "deploying" : "Deploying"} to ${env || "the next environment"} now`,
+      };
     case "waiting": {
       const who = whoLabel(latest.on, login);
       const text = latest.on
@@ -417,7 +420,7 @@ export function ChangeRow({
               </time>
             )}
           </div>
-          <h3 className="mine-chg-title" id={id}>
+          <h2 className="mine-chg-title" id={id}>
             {journey ? (
               <Link to={journey}>{title}</Link>
             ) : c.url ? (
@@ -425,7 +428,7 @@ export function ChangeRow({
             ) : (
               title
             )}
-          </h3>
+          </h2>
           <div className="mine-chg-meta">
             <code>{c.repository}</code>
             {c.sha && <code title={c.sha}>{c.sha.slice(0, 7)}</code>}
@@ -476,6 +479,7 @@ function LinkGitHub({ me }: { me: Me }) {
   const named = me.hints.some((h) => h.code === "named_user_required");
   return (
     <Empty
+      heading="h2"
       icon={icons.profile}
       title={named ? "Sign in as a named user to see your changes" : "Link your GitHub account"}
     >
@@ -603,14 +607,14 @@ export function MyChanges() {
     );
   else if (page.items.length === 0)
     body = reviewed ? (
-      <Empty title="Nothing you reviewed yet" icon={icons.pullRequest}>
+      <Empty heading="h2" title="Nothing you reviewed yet" icon={icons.pullRequest}>
         <p>Pull requests you review appear here, with how far each has got.</p>
         <button type="button" className="btn" onClick={() => set({ reviewed: null })}>
           Show my own changes
         </button>
       </Empty>
     ) : (
-      <Empty title="No changes yet" icon={icons.pullRequest}>
+      <Empty heading="h2" title="No changes yet" icon={icons.pullRequest}>
         <p>
           Your pull requests and commits appear here from the moment you open them, and follow each
           through your environments after merge. Nothing you authored is in the repositories Afe can
@@ -626,6 +630,7 @@ export function MyChanges() {
       <>
         {list.length === 0 ? (
           <Empty
+            heading="h2"
             title={`Nothing ${CHANGE_FILTERS.find((f) => f.id === filter)!.label.toLowerCase()} right now`}
           >
             <p>
@@ -638,7 +643,7 @@ export function MyChanges() {
             </button>
           </Empty>
         ) : (
-          <ol className="mine-list" aria-label="Your changes">
+          <ol className="mine-list glass-set" aria-label="Your changes">
             {list.map(({ item }, i) => (
               <ChangeRow
                 key={`${item.change.repository}#${item.change.number ?? item.change.sha}`}

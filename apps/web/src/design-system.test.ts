@@ -538,6 +538,20 @@ describe(`design system (${DOC})`, () => {
             const r = ratio(over(colour(theme, fg), back), back);
             if (r < 4.6) failures.push(`${fg} on --glass-3 over --ink${where}: ${r.toFixed(2)}:1`);
           }
+        // (d) The sticky legend over solid production chips (AFE-103 QA F1): the same
+        // glass, with its text also on the inset tool pills, and the "Key" button's body
+        // text on its pill (its chevron is a graphic, not text).
+        for (const [chip, texts] of [
+          ["--glass-inset", ["--text", "--overlay-text-2", "--overlay-muted"]],
+          ["--glass-pill", ["--text"]],
+        ] as const) {
+          const back = over(colour(theme, chip), glass);
+          for (const fg of texts) {
+            const r = ratio(over(colour(theme, fg), back), back);
+            if (r < 4.5)
+              failures.push(`${fg} on ${chip} on the legend over --ink: ${r.toFixed(2)}:1`);
+          }
+        }
         expect(failures, `Raise the glass fill or darken the text (${DOC}, rule 9)`).toEqual([]);
       });
     }
@@ -561,7 +575,14 @@ describe(`design system (${DOC})`, () => {
     const solid = (tone: string) =>
       new RegExp(`background\\s*:\\s*var\\(--(?:${tone}-bg|surface)\\)`);
     it("floating overlays use the overlay secondary and muted text (QA F3)", () => {
-      const OVERLAYS = [".glass-3", ".toast", ".legend-pop", ".gap-pop", ".operation-dialog"];
+      const OVERLAYS = [
+        ".glass-3",
+        ".toast",
+        ".legend",
+        ".legend-pop",
+        ".gap-pop",
+        ".operation-dialog",
+      ];
       const failures: string[] = [];
       for (const sel of OVERLAYS) {
         const own = rules
@@ -574,6 +595,27 @@ describe(`design system (${DOC})`, () => {
           failures.push(`${sel}: needs --muted: var(--overlay-muted)`);
       }
       expect(failures, `Overlay text tokens (${DOC}, rule 9)`).toEqual([]);
+    });
+    it("sticky chrome that content scrolls under never goes clear (AFE-103 QA F1)", () => {
+      const own = (sel: string) =>
+        rules
+          .filter((r) => r.selectors.includes(sel))
+          .map((r) => r.body)
+          .join(";");
+      expect(own(".legend::before")).toMatch(/background\s*:\s*var\(--glass-3\)/);
+      expect(own(".day-heading")).toMatch(/background\s*:\s*var\(--surface\)/);
+      // The phone's top bar and its open menu.
+      expect(own(".sidebar")).toMatch(/--sidebar\s*:\s*var\(--glass-3\)/);
+      expect(own(".sidebar")).toMatch(/--text-2\s*:\s*var\(--overlay-text-2\)/);
+      expect(own(".sidebar")).toMatch(/--muted\s*:\s*var\(--overlay-muted\)/);
+    });
+    it("repeated panels do not blur one by one (AFE-103 QA F5)", () => {
+      const set = rules.find((r) => r.selectors.includes(".glass-set .glass-2"));
+      expect(set?.body).toMatch(/(?:^|[^-])backdrop-filter\s*:\s*none/);
+      for (const page of ["MyChanges", "Activity"])
+        expect(readFileSync(new URL(`./pages/${page}.tsx`, import.meta.url), "utf8")).toMatch(
+          /className="[\w -]*\bglass-set\b/,
+        );
     });
     it("each overlay status selector paints a solid tile", () => {
       const failures: string[] = [];

@@ -205,10 +205,10 @@ function Feed({ items }: { items: ActivityItem[] }) {
     g.items.push(it);
   }
   return (
-    <div className="act-feed">
+    <div className="act-feed glass-set">
       {groups.map((g) => (
         <section key={g.key} className="day" aria-label={g.label}>
-          <h3 className="day-heading">{g.label}</h3>
+          <h2 className="day-heading">{g.label}</h2>
           <ol className="act-list glass-2">
             {g.items.map((it) => (
               <ActivityRow key={it.activityId || it.id} item={it} />
@@ -425,28 +425,28 @@ export function Activity() {
     body = <ErrorBox error={page.error} onRetry={page.reload} title="Could not load activity" />;
   else if (page.items.length === 0)
     body = filtered ? (
-      <Empty title="No activity matches these filters">
+      <Empty heading="h2" title="No activity matches these filters">
         <p>Widen the filters or clear them to see everything your tools did.</p>
         <button type="button" className="btn" onClick={clear}>
           Clear filters
         </button>
       </Empty>
     ) : managed ? (
-      <Empty title="No activity you can see yet" icon={icons.events}>
+      <Empty heading="h2" title="No activity you can see yet" icon={icons.events}>
         <p>
           Afe shows what your own tool logins can see. Link your accounts in{" "}
           <Link to="/profile">Profile</Link>, or ask your administrator for access.
         </p>
       </Empty>
     ) : connections.data && connections.data.connections.length === 0 ? (
-      <Empty title="Nothing recorded yet" icon={icons.events}>
+      <Empty heading="h2" title="Nothing recorded yet" icon={icons.events}>
         <p>
           Afe records activity once a tool is connected.{" "}
           <Link to="/connections">Connect GitHub, Argo CD, Vercel or Terraform</Link> to start.
         </p>
       </Empty>
     ) : (
-      <Empty title="No activity recorded yet" icon={icons.events}>
+      <Empty heading="h2" title="No activity recorded yet" icon={icons.events}>
         <p>
           Your connections have not delivered anything so far. Check their{" "}
           <Link to="/connections">health</Link>; deployments, runs and pushes appear here as they

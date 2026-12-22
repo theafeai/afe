@@ -325,6 +325,22 @@ async function cellOf(service: string, col: number) {
 }
 
 describe("Environment matrix (AFE-24)", () => {
+  it("shows a GitHub Actions deployment as Actions, not GitHub (ADR 0022 decision 8)", async () => {
+    state = () =>
+      matrix({
+        cells: [
+          cell("shop-api", "staging", placement({ source: "github", tool: "github_actions" })),
+          cell("web", "staging", placement({ source: "github", tool: "github" })),
+        ],
+      });
+    render(<App />);
+    const actions = within(await cellOf("Shop API", 0)).getByRole("button");
+    expect(within(actions).getByText("Actions")).toBeTruthy();
+    expect(actions.closest("[data-tool]")!.getAttribute("data-tool")).toBe("ghactions");
+    const github = within(await cellOf("Web", 0)).getByRole("button");
+    expect(within(github).getByText("GitHub")).toBeTruthy();
+  });
+
   it("is the Environments page with services as rows and environments as columns", async () => {
     render(<App />);
     expect(await screen.findByRole("heading", { name: "Environments", level: 1 })).toBeTruthy();

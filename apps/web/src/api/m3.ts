@@ -4,7 +4,8 @@
  * the per-user access filter of ADR 0020 on the server.
  */
 import { request } from "./client.ts";
-import type { Page } from "./types.ts";
+import type { LegendConnection } from "../components.tsx";
+import type { ConnectionWithHealth, Page } from "./types.ts";
 
 /** The display tool the API derives per event (AFE-105). */
 export type DisplayTool = "github" | "github_actions" | "argocd" | "vercel" | "terraform" | "afe";
@@ -16,6 +17,14 @@ export type DisplayTool = "github" | "github_actions" | "argocd" | "vercel" | "t
 export function webTool(tool: string | null | undefined): string {
   if (!tool) return "afe";
   return tool === "github_actions" ? "ghactions" : tool;
+}
+
+/**
+ * The tool an event or placement is shown as: the server's display tool (AFE-105), so a
+ * GitHub deployment run by a workflow is GitHub Actions, else the source itself.
+ */
+export function shownTool(e: { tool?: string | null; source: string }): string {
+  return webTool(e.tool ?? e.source);
 }
 
 /** The API's display tool for a web tool key (the reverse of `webTool`). */
@@ -49,6 +58,22 @@ export interface Me {
   hints: MeHint[];
   /** Filtered to what the caller may see; null when the server did not say (unknown). */
   observedTools: ObservedTool[] | null;
+}
+
+/**
+ * The legend's view of the connections. A GitHub connection also brings GitHub
+ * Actions, which is its own tool on screen (ADR 0021 decision 1, AFE-105), with the
+ * same connection status.
+ */
+export function legendConnections(
+  connections: readonly ConnectionWithHealth[] | null | undefined,
+): LegendConnection[] {
+  const out: LegendConnection[] = [];
+  for (const c of connections ?? []) {
+    out.push({ source: c.source, status: c.status });
+    if (c.source === "github") out.push({ source: "ghactions", status: c.status });
+  }
+  return out;
 }
 
 // --- GET /api/me/changes ---------------------------------------------------------------

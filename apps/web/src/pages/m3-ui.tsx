@@ -5,25 +5,14 @@
  */
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import type { ConnectionWithHealth } from "../api/types.ts";
-import { observedLegend, type ChangeAction, type ObservedTool } from "../api/m3.ts";
+import {
+  legendConnections,
+  observedLegend,
+  type ChangeAction,
+  type ObservedTool,
+} from "../api/m3.ts";
 import type { LegendConnection } from "../components.tsx";
 import { icons } from "../icons.tsx";
-
-/**
- * The legend's view of the connections. A GitHub connection also brings GitHub
- * Actions, which is its own tool on screen (ADR 0021 decision 1, AFE-105), with the
- * same connection status.
- */
-export function legendConnections(
-  connections: readonly ConnectionWithHealth[] | null | undefined,
-): LegendConnection[] {
-  const out: LegendConnection[] = [];
-  for (const c of connections ?? []) {
-    out.push({ source: c.source, status: c.status });
-    if (c.source === "github") out.push({ source: "ghactions", status: c.status });
-  }
-  return out;
-}
 
 /**
  * The legend's view of the tools for one person. The connections list is for
