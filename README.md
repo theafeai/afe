@@ -1,5 +1,9 @@
 # Afe
 
+> **This repository is archived.** Development stopped here in December 2026, and it gets
+> no further updates or security fixes. The code stays available under
+> [Apache-2.0](LICENSE). Afe continues at [theafe.ai](https://theafe.ai).
+
 **Live deployment visibility across GitHub, ArgoCD and Vercel.**
 
 Afe watches every way a deployment can happen in your delivery tools, and who
