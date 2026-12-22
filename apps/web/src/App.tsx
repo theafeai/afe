@@ -8,6 +8,8 @@ import { UsersPage } from "./pages/Users.tsx";
 import { SettingsPage } from "./pages/Settings.tsx";
 import { ProfilePage } from "./pages/Profile.tsx";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Activity } from "./pages/Activity.tsx";
+import { MyChanges } from "./pages/MyChanges.tsx";
 import { api, ApiError, onUnauthorized, request } from "./api/client.ts";
 import type { SessionInfo } from "./api/types.ts";
 import { Empty, ErrorBox } from "./components.tsx";
@@ -20,9 +22,8 @@ import {
 } from "./pages/Connect.tsx";
 import { ConnectionDetail, Connections } from "./pages/Connections.tsx";
 import { ConnectTerraform } from "./pages/ConnectTerraform.tsx";
-import { Deployments } from "./pages/Deployments.tsx";
 import { EnvironmentMatrix } from "./pages/EnvironmentMatrix.tsx";
-import { DriftFindingPage, DriftPage } from "./pages/Drift.tsx";
+import { DriftFindingPage } from "./pages/Drift.tsx";
 import { EventDetailPage } from "./pages/EventDetail.tsx";
 import { JourneyPage } from "./pages/Journey.tsx";
 import { LoginPage } from "./pages/Login.tsx";
@@ -39,7 +40,7 @@ import { useTheme, type ThemeChoice } from "./theme.ts";
  * /connections/github?status|error=…; Vercel → /connections/vercel/<id>/projects.
  */
 export function Routes() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const { admin } = useAccess();
   if (pathname === "/vercel") return <VercelOperationsPage />;
   if (pathname === "/argocd") return <ArgoCdOperationsPage />;
@@ -52,12 +53,24 @@ export function Routes() {
     return <div className="page">This view is unavailable for this account.</div>;
 
   let m: Record<string, string> | null;
-  if (pathname === "/" || pathname === "") return <EnvironmentMatrix />;
-  if (matchPath("/events", pathname)) return <Timeline />;
+  if (pathname === "/" || pathname === "") return <MyChanges />;
+  if (matchPath("/activity", pathname)) return <Activity />;
+  if (matchPath("/environments", pathname)) return <EnvironmentMatrix />;
+  // Events and Deployments are one Activity feed now, and Drift is a filter of it
+  // (AFE-104). Old links keep working: they land on Activity with the matching
+  // preset and their own filters. A journey highlight (`/events?journey=…`, linked
+  // from journeys and event details) still opens the event log.
+  if (matchPath("/events", pathname))
+    return new URLSearchParams(search).has("journey") ? (
+      <Timeline />
+    ) : (
+      <Redirect to={activityHref(search)} />
+    );
   if ((m = matchPath("/events/:id", pathname))) return <EventDetailPage key={m.id} id={m.id!} />;
-  if (matchPath("/deployments", pathname)) return <Deployments />;
+  if (matchPath("/deployments", pathname))
+    return <Redirect to={activityHref(search, "deployments")} />;
   if (matchPath("/journeys", pathname)) return <JourneyPage />;
-  if (matchPath("/drift", pathname)) return <DriftPage />;
+  if (matchPath("/drift", pathname)) return <Redirect to={activityHref(search, "drift")} />;
   if ((m = matchPath("/drift/:id", pathname))) return <DriftFindingPage key={m.id} id={m.id!} />;
   if (matchPath("/connections", pathname)) return <Connections />;
   if (matchPath("/settings/mapping", pathname)) return <MappingPage />;
@@ -71,48 +84,72 @@ export function Routes() {
     return <ConnectionDetail key={m.id} id={m.id!} />;
   return (
     <div className="page">
-      <Empty title="Page not found">
+      <Empty heading="h1" title="Page not found" icon={icons.search}>
         <p>
-          <Link to="/events">Go to the event timeline</Link>
+          This address is not a page in Afe. Your changes are on <Link to="/">My changes</Link>, and
+          everything your tools did is in <Link to="/activity">Activity</Link>.
         </p>
       </Empty>
     </div>
   );
 }
 
+/**
+ * Where an old Events, Deployments or Drift link lands: Activity with that kind
+ * preset, keeping the link's own filters (Activity accepts every Events filter).
+ */
+export function activityHref(search: string, kind?: "deployments" | "drift"): string {
+  const params = new URLSearchParams(search);
+  if (kind) {
+    params.delete("kind");
+    params.set("kind", kind);
+  }
+  // The drift list's own filters are not Activity filters.
+  if (kind === "drift") for (const k of ["severity", "status", "type"]) params.delete(k);
+  const q = params.toString();
+  return `/activity${q ? `?${q}` : ""}`;
+}
+
+/** Replaces the current history entry, so Back skips the old address. */
+function Redirect({ to }: { to: string }) {
+  const navigate = useNavigate();
+  useEffect(() => navigate(to, { replace: true }), [navigate, to]);
+  return null;
+}
+
 const NAV = [
-  { to: "/", label: "Environments", icon: icons.environments, group: "observe" },
-  { to: "/events", label: "Events", icon: icons.events, group: "observe" },
+  { to: "/", label: "My changes", icon: icons.pullRequest, group: "work" },
+  { to: "/activity", label: "Activity", icon: icons.events, group: "work" },
+  { to: "/environments", label: "Environments", icon: icons.environments, group: "work" },
+  {
+    to: "/github",
+    label: "GitHub Actions",
+    icon: icons.actions,
+    group: "tools",
+    tool: "ghactions",
+  },
+  { to: "/argocd", label: "ArgoCD", icon: icons.connections, group: "tools", tool: "argocd" },
   {
     to: "/vercel",
     label: "Vercel deployments",
     icon: icons.deployments,
-    group: "observe",
+    group: "tools",
     tool: "vercel",
   },
   {
     to: "/terraform",
     label: "Terraform",
     icon: icons.actions,
-    group: "observe",
+    group: "tools",
     tool: "terraform",
   },
-  {
-    to: "/github",
-    label: "GitHub Actions",
-    icon: icons.actions,
-    group: "observe",
-    tool: "ghactions",
-  },
-  { to: "/argocd", label: "ArgoCD", icon: icons.connections, group: "observe", tool: "argocd" },
-  { to: "/deployments", label: "Deployments", icon: icons.deployments, group: "observe" },
-  { to: "/drift", label: "Drift", icon: icons.drift, group: "observe" },
   { to: "/connections", label: "Connections", icon: icons.connections, group: "setup" },
   { to: "/settings/mapping", label: "Mapping", icon: icons.mapping, group: "setup" },
 ] as const;
 
 const NAV_GROUPS = [
-  { id: "observe", label: "Observe" },
+  { id: "work", label: "Work" },
+  { id: "tools", label: "Tools" },
   { id: "setup", label: "Setup" },
 ] as const;
 

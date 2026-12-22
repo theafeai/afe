@@ -22,6 +22,7 @@ import {
   type JourneyResponse,
   type JourneyStep,
 } from "../api/journeys.ts";
+import { shownTool } from "../api/m3.ts";
 import {
   Empty,
   ErrorBox,
@@ -230,7 +231,7 @@ function JourneyLoader(props: {
 
   const back = (
     <p>
-      <Link to="/events">← Events</Link>
+      <Link to="/activity">← Activity</Link>
     </p>
   );
   if (res.loading && !res.data)
@@ -327,7 +328,7 @@ export function JourneyContent({
     <div className="page journey-page">
       <ScopeNotice />
       <p>
-        <Link to="/events">← Events</Link>
+        <Link to="/activity">← Activity</Link>
       </p>
       <header className="page-header">
         <div>
@@ -601,7 +602,7 @@ export function JourneyDiagram({ journey }: { journey: Journey }) {
               <Link
                 key={step.eventId}
                 to={`/events/${e.id}`}
-                className={`journey-card tool-edge-${e.source} conf-edge-${step.confidence}${dim ? " is-dim" : ""}${activeStep === step.eventId ? " is-active" : ""}`}
+                className={`journey-card tool-edge-${shownTool(e)} conf-edge-${step.confidence}${dim ? " is-dim" : ""}${activeStep === step.eventId ? " is-active" : ""}`}
                 style={{ left: x, top: y, width: layout.cardW, height: CARD_H }}
                 data-testid="journey-card"
                 aria-label={`${STAGE_LABEL[step.stage]}: ${qualifiedAction(e)} on ${e.target.label}, ${humanize(e.outcome)}, ${formatDateTime(e.at)}, ${step.reachedFrom ? `${step.confidence} link` : "carries the commit"}`}
@@ -609,7 +610,7 @@ export function JourneyDiagram({ journey }: { journey: Journey }) {
                 onFocus={() => setActive({ kind: "step", id: step.eventId })}
               >
                 <span className="jc-top">
-                  <ToolBadge source={e.source} />
+                  <ToolBadge source={shownTool(e)} />
                   {step.reachedFrom ? (
                     <ConfidenceBadge value={step.confidence} />
                   ) : (
@@ -787,7 +788,7 @@ function Inspector({
             <code>{qualifiedAction(s.event)}</code> <ConfidenceBadge value={s.confidence} />
           </h3>
           <p className="small">
-            {toolLabel(s.event.source)} · {s.event.target.label} · {humanize(s.event.outcome)} ·{" "}
+            {toolLabel(shownTool(s.event))} · {s.event.target.label} · {humanize(s.event.outcome)} ·{" "}
             {formatDateTime(s.event.at)}
             {s.event.actor ? ` · by ${s.event.actor}` : ""}
           </p>
@@ -834,7 +835,7 @@ export function StepList({ journey }: { journey: Journey }) {
               .map((s) => (
                 <li key={s.eventId} className="step-item">
                   <span>
-                    <ToolBadge source={s.event.source} /> <EventLink e={s.event} />{" "}
+                    <ToolBadge source={shownTool(s.event)} /> <EventLink e={s.event} />{" "}
                     <OutcomeBadge outcome={s.event.outcome} /> on {s.event.target.label}
                     {s.event.actor ? ` by ${s.event.actor}` : ""}, <When at={s.event.at} />{" "}
                     <ConfidenceBadge value={s.confidence} />
@@ -910,7 +911,7 @@ export function PlacementList({ journey }: { journey: Journey }) {
                     </span>
                   </td>
                   <td>
-                    <ToolBadge source={p.event.source} /> <EventLink e={p.event} />{" "}
+                    <ToolBadge source={shownTool(p.event)} /> <EventLink e={p.event} />{" "}
                     {p.current && <span className="badge where-status-live">live now</span>}
                   </td>
                   <td className="small">{p.detail ?? VIA_LABEL[p.via]}</td>
@@ -941,7 +942,7 @@ function ExcludedList({ journey }: { journey: Journey }) {
           <ul className="plain excluded-list">
             {journey.excluded.map((x) => (
               <li key={x.eventId}>
-                <ToolBadge source={x.event.source} /> <EventLink e={x.event} /> on{" "}
+                <ToolBadge source={shownTool(x.event)} /> <EventLink e={x.event} /> on{" "}
                 {x.event.target.label}, <When at={x.event.at} />
                 <div className="small">{x.reason}</div>
               </li>

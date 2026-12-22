@@ -52,6 +52,8 @@ export const CLIENT_ROUTE_ROOTS = [
   "settings",
   "journeys",
   "drift",
+  "activity",
+  "environments",
 ] as const;
 
 /**

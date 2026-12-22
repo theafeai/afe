@@ -607,8 +607,11 @@ export function repositoryKey(repo: string, defaultHost = "github.com"): string 
   } else if (s.split("/").length === 2) {
     s = `${defaultHost}/${s}`;
   }
+  // Not a regular expression: /\/+$/ takes quadratic time on long runs of "/".
+  let end = s.length;
+  while (end > 0 && s[end - 1] === "/") end--;
   return s
-    .replace(/\/+$/, "")
+    .slice(0, end)
     .replace(/\.git$/i, "")
     .toLowerCase();
 }

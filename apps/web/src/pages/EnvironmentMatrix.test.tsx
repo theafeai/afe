@@ -314,7 +314,7 @@ beforeEach(() => {
     }
     return json(404, { error: "not_found" });
   });
-  window.history.replaceState(null, "", "/");
+  window.history.replaceState(null, "", "/environments");
 });
 
 /** The matrix cell of a service row (by row header) and column index. */
@@ -325,7 +325,23 @@ async function cellOf(service: string, col: number) {
 }
 
 describe("Environment matrix (AFE-24)", () => {
-  it("is the landing view with services as rows and environments as columns", async () => {
+  it("shows a GitHub Actions deployment as Actions, not GitHub (ADR 0022 decision 8)", async () => {
+    state = () =>
+      matrix({
+        cells: [
+          cell("shop-api", "staging", placement({ source: "github", tool: "github_actions" })),
+          cell("web", "staging", placement({ source: "github", tool: "github" })),
+        ],
+      });
+    render(<App />);
+    const actions = within(await cellOf("Shop API", 0)).getByRole("button");
+    expect(within(actions).getByText("Actions")).toBeTruthy();
+    expect(actions.closest("[data-tool]")!.getAttribute("data-tool")).toBe("ghactions");
+    const github = within(await cellOf("Web", 0)).getByRole("button");
+    expect(within(github).getByText("GitHub")).toBeTruthy();
+  });
+
+  it("is the Environments page with services as rows and environments as columns", async () => {
     render(<App />);
     expect(await screen.findByRole("heading", { name: "Environments", level: 1 })).toBeTruthy();
     const grid = await screen.findByRole("grid");
@@ -441,7 +457,7 @@ describe("Environment matrix (AFE-24)", () => {
   });
 
   it("opens the history from the URL and shows gap details", async () => {
-    window.history.replaceState(null, "", "/?service=shop-api&environment=staging");
+    window.history.replaceState(null, "", "/environments?service=shop-api&environment=staging");
     render(<App />);
     const panel = await screen.findByRole("complementary", { name: "Shop API in Staging" });
     const gapLink = await within(panel).findByRole("link", { name: "Event in the gap" });
@@ -524,11 +540,11 @@ describe("Environment matrix (AFE-24)", () => {
     ).toBeTruthy();
   });
 
-  it("keeps the event timeline reachable at /events", async () => {
+  it("sends the old /events address to Activity (AFE-104)", async () => {
     window.history.replaceState(null, "", "/events");
     render(<App />);
-    await waitFor(() => expect(requests.some((r) => r.startsWith("/api/events"))).toBe(true));
-    expect(requests).not.toContain("/api/environments/state");
+    await waitFor(() => expect(requests.some((r) => r.startsWith("/api/activity"))).toBe(true));
+    expect(window.location.pathname).toBe("/activity");
   });
 });
 

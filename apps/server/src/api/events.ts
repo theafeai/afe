@@ -9,6 +9,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import {
   DEPLOYMENT_VIEW_ACTIONS,
+  displayToolOf,
   EventFilterError,
   eventAllowed,
   normaliseEventFilter,
@@ -33,9 +34,10 @@ export interface EventsApiOptions {
 export const MAX_PAGE_SIZE = 500;
 const DEFAULT_PAGE_SIZE = 100;
 const PAGE_PARAMS = ["order", "limit", "cursor"] as const;
+export { DEFAULT_PAGE_SIZE };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-class BadRequest extends Error {}
+export class BadRequest extends Error {}
 
 /** Provenance summary shown with every event. */
 export function provenanceOf(e: CanonicalEvent) {
@@ -60,6 +62,7 @@ export function deploymentRow(e: CanonicalEvent) {
     seq: e.seq,
     when: e.occurredAt,
     source: e.source,
+    tool: displayToolOf(e),
     action: e.action,
     outcome: e.outcome,
     who: {
@@ -94,14 +97,14 @@ export function deploymentRow(e: CanonicalEvent) {
   };
 }
 
-function single(q: Record<string, unknown>, key: string): string | undefined {
+export function single(q: Record<string, unknown>, key: string): string | undefined {
   const v = q[key];
   if (v === undefined) return undefined;
   if (Array.isArray(v)) throw new BadRequest(`${key} may only be given once`);
   return String(v);
 }
 
-function pageParams(q: Record<string, unknown>) {
+export function pageParams(q: Record<string, unknown>) {
   const order = single(q, "order") ?? "desc";
   if (order !== "asc" && order !== "desc") throw new BadRequest("order must be asc or desc");
   const limitRaw = single(q, "limit");
@@ -117,7 +120,7 @@ function deploymentsFilter(filter: EventFilter): EventFilter {
   return normaliseEventFilter({ ...filter, actions: [...DEPLOYMENT_VIEW_ACTIONS] });
 }
 
-function sendError(reply: FastifyReply, err: unknown) {
+export function sendError(reply: FastifyReply, err: unknown) {
   if (
     err instanceof BadRequest ||
     err instanceof EventFilterError ||
@@ -153,7 +156,11 @@ export function createEventsApiModule(options: EventsApiOptions = {}): Connector
             access: await requestEventAccess(ctx.pool, req, ctx),
           });
           return {
-            items: result.events.map((event) => ({ event, provenance: provenanceOf(event) })),
+            items: result.events.map((event) => ({
+              event,
+              tool: displayToolOf(event),
+              provenance: provenanceOf(event),
+            })),
             nextCursor: result.nextCursor,
             snapshotSeq: result.snapshotSeq,
           };
@@ -203,6 +210,7 @@ export function createEventsApiModule(options: EventsApiOptions = {}): Connector
             : null;
         return {
           event,
+          tool: displayToolOf(event),
           provenance: provenanceOf(event),
           rawPayload:
             !req.principal?.localUserId && event.rawPayload

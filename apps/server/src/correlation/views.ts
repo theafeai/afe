@@ -2,7 +2,7 @@
  * Response shapes of the correlation API (AFE-20). Reference: docs/api.md
  * "Environments and journeys", docs/correlation.md.
  */
-import type { CanonicalEvent } from "@afe/core";
+import { displayToolOf, type CanonicalEvent, type DisplayTool } from "@afe/core";
 import {
   actorName,
   confidenceRank,
@@ -25,6 +25,8 @@ export const UNMAPPED = "_unmapped";
 export interface EventSummary {
   id: string;
   source: string;
+  /** Display tool (AFE-105), e.g. `github_actions` for a workflow run. */
+  tool: DisplayTool;
   action: string;
   at: string;
   outcome: string;
@@ -39,6 +41,7 @@ export function eventSummary(e: CorrelationEvent): EventSummary {
   return {
     id: e.id,
     source: e.source,
+    tool: displayToolOf(e),
     action: e.action,
     at: e.occurredAt,
     outcome: e.outcome,
@@ -68,6 +71,8 @@ export interface PlacementSummary {
   eventId: string;
   at: string;
   source: string;
+  /** Display tool of the placing event (AFE-105). */
+  tool: DisplayTool;
   action: string;
   kind: PlacementKind;
   how: string;
@@ -90,6 +95,7 @@ export function placementSummary(snap: Snapshot, p: Placement, current: boolean)
     eventId: p.eventId,
     at: p.at,
     source: p.source,
+    tool: displayToolOf(event),
     action: p.action,
     kind: p.kind,
     how: p.how,

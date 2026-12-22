@@ -4,8 +4,10 @@ import { terraformActionsModule } from "../actions/terraform.ts";
 import { githubActionsModule } from "../actions/github.ts";
 import type { ConnectorModule } from "../context.ts";
 import { eventsApiModule } from "../api/events.ts";
+import { activityApiModule } from "../api/activity.ts";
 import { containmentModule } from "../containment/index.ts";
 import { correlationModule } from "../correlation/index.ts";
+import { meModule } from "../me/index.ts";
 import { driftModule } from "../drift/index.ts";
 import { healthModule } from "../health/index.ts";
 import { mappingModule } from "../mapping/index.ts";
@@ -35,6 +37,8 @@ export const defaultModules: ConnectorModule[] = [
   healthModule,
   // Event query API (AFE-14).
   eventsApiModule,
+  // Activity feed (AFE-104).
+  activityApiModule,
   // Environment and service mapping (AFE-19).
   mappingModule,
   // Retention purge of expired events (ADR 0008).
@@ -43,6 +47,8 @@ export const defaultModules: ConnectorModule[] = [
   containmentModule,
   // Correlation: environment state, placement history, journeys, event links (AFE-20).
   correlationModule,
+  // My changes and who am I (AFE-103); after correlation, whose service it reads.
+  meModule,
   // Drift and untracked deploy findings, with alerts (AFE-26).
   driftModule,
 ];

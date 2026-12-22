@@ -73,7 +73,7 @@ export function observationsOf(e: MappableEvent): Observations {
       add(out, "terraform.repository", t.repository);
       break;
     case "github":
-      add(out, "github.environment", env);
+      add(out, "github.environment", reportedEnvironmentNames(e)[0]?.name);
       add(
         out,
         "github.repository",
@@ -101,6 +101,40 @@ export function observationsOf(e: MappableEvent): Observations {
     }
   }
   return out;
+}
+
+export interface ReportedEnvironmentName {
+  name: string;
+  /** Only the lower-cased correlation key is known, not the tool's own spelling. */
+  caseLost: boolean;
+}
+
+/**
+ * The environments an event names, spelled as the tool reported them.
+ * `correlation.environments` is lower-cased for matching, so the spelling is
+ * taken from the target or the event's data (approvals list their environments
+ * in `data.environments`). Matching stays case-insensitive.
+ */
+export function reportedEnvironmentNames(
+  e: Pick<MappableEvent, "target" | "correlation" | "data">,
+): ReportedEnvironmentName[] {
+  const listed = e.data?.environments;
+  const spelled = new Map<string, string>();
+  for (const v of [
+    e.target.environment,
+    e.data?.environment,
+    ...(Array.isArray(listed) ? (listed as unknown[]) : []),
+  ])
+    if (typeof v === "string" && v.length > 0 && !spelled.has(v.toLowerCase()))
+      spelled.set(v.toLowerCase(), v);
+  const out = new Map<string, ReportedEnvironmentName>();
+  for (const v of [e.target.environment, ...(e.correlation?.environments ?? [])]) {
+    if (typeof v !== "string" || v.length === 0) continue;
+    const key = v.toLowerCase();
+    const name = spelled.get(key);
+    if (!out.has(key)) out.set(key, { name: name ?? v, caseLost: name === undefined });
+  }
+  return [...out.values()];
 }
 
 /** Stable cache key of the observations (fields sorted). */

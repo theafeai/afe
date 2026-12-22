@@ -524,14 +524,11 @@ describe("journey page and timeline highlight (app)", () => {
     expect(new URLSearchParams(window.location.search).get("journey")).toBe(`acme/shop@${LATER}`);
     expect(requests.some((r) => r.includes(`commit=${LATER}`))).toBe(true);
 
-    // Clearing removes the parameter and the dimming.
+    // Clearing removes the parameter; without a journey the event log is the
+    // Activity feed (AFE-104).
     fireEvent.click(screen.getByRole("button", { name: "Clear highlight" }));
     expect(window.location.search).not.toContain("journey=");
-    await waitFor(() =>
-      expect(
-        screen.getByText("github.workflow_run.completed").closest("li")!.className,
-      ).not.toContain("row-hl"),
-    );
+    await waitFor(() => expect(window.location.pathname).toBe("/activity"));
   });
 
   it("keeps the highlight when filters change", async () => {

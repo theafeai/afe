@@ -20,6 +20,7 @@ import {
 import { getEvent, type CorrelationEventRecord } from "@afe/db";
 import { requestEventAccess } from "../auth/permissions.ts";
 import { requestTenant } from "../auth/index.ts";
+import { requestContainmentHook } from "../containment/user.ts";
 import type { ServerContext } from "../context.ts";
 import type { MappingService, PlacementView } from "../mapping/service.ts";
 import type { CorrelationService, Snapshot } from "./service.ts";
@@ -401,7 +402,8 @@ export function registerCorrelationRoutes(
 
       let containment: (ContainmentEvidence & { environmentKey: string })[] | null = null;
       if (include.has("containment")) {
-        const hook = req.principal?.localUserId ? undefined : options.containment?.(ctx);
+        // Managed users: only through their own GitHub account (AFE-99, ADR 0020).
+        const hook = await requestContainmentHook(ctx, req, access, options.containment?.(ctx));
         containment = [];
         if (hook) {
           const candidates = containmentCandidates(snap.graph, journey).slice(

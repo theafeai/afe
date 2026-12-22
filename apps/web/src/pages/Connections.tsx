@@ -3,6 +3,7 @@ import { DisconnectAction } from "./DisconnectAction.tsx";
 import { ArgocdOidcSettings } from "./ArgocdOidc.tsx";
 import { useAccess } from "../access.tsx";
 import { api } from "../api/client.ts";
+import { legendConnections } from "../api/m3.ts";
 import { ToolMark, icons } from "../icons.tsx";
 import type { ConnectionWithHealth } from "../api/types.ts";
 import {
@@ -76,7 +77,7 @@ export function Connections() {
           Refresh
         </button>
       </header>
-      <ToolLegend sources={data?.connections.map((c) => c.source) ?? []} />
+      <ToolLegend connections={legendConnections(data?.connections)} />
       {loading ? (
         <Loading label="Loading connections…" />
       ) : error ? (
@@ -224,8 +225,8 @@ export function ConnectionDetail({ id }: { id: string }) {
           </p>
         </div>
         <div className="toolbar">
-          <Link className="btn" to={`/events?connectionId=${encodeURIComponent(c.id)}`}>
-            Events from this connection
+          <Link className="btn" to={`/activity?connectionId=${encodeURIComponent(c.id)}`}>
+            Activity from this connection
           </Link>
           {admin && c.source === "vercel" && c.status === "active" && (
             <Link className="btn" to={`/connections/vercel/${c.id}/projects`}>

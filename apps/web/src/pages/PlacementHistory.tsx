@@ -10,6 +10,7 @@ import {
   type HistoryResponse,
   type MatrixCell,
 } from "../api/environments.ts";
+import { shownTool } from "../api/m3.ts";
 import { ErrorBox, Loading, ToolBadge, toolLabel } from "../components.tsx";
 import { humanize, qualifiedAction } from "../format.ts";
 import { Link } from "../router.tsx";
@@ -51,7 +52,7 @@ function Step({ item, multiTarget }: { item: HistoryItem; multiTarget: boolean }
         {multiTarget && (
           <>
             {" "}
-            · <ToolBadge source={item.target.source} /> {item.target.label}
+            · <ToolBadge source={shownTool(p)} /> {item.target.label}
           </>
         )}
       </div>
@@ -69,7 +70,7 @@ function Step({ item, multiTarget }: { item: HistoryItem; multiTarget: boolean }
                 <Link to={`/events/${c.event.id}`}>
                   <code>{qualifiedAction(c.event)}</code>
                 </Link>{" "}
-                {toolLabel(c.event.source)} · {c.event.target.label}
+                {toolLabel(shownTool(c.event))} · {c.event.target.label}
                 {c.event.actor ? ` · ${c.event.actor}` : ""} · <TimeAgo iso={c.event.at} />{" "}
                 <ConfidenceBadge confidence={c.confidence} />{" "}
                 <span className="muted">{c.evidence.map((e) => humanize(e.kind)).join(", ")}</span>

@@ -141,6 +141,18 @@ export function familyOf(value: string, transient: boolean): Family | null {
   return null;
 }
 
+/**
+ * True for the name of a short-lived preview environment (`preview`,
+ * `Preview – web`, `pr-42`, `review/login`): made for one change, so no other
+ * change is ever expected there.
+ */
+export function isPreviewName(name: string): boolean {
+  const v = name.trim();
+  return (
+    PREVIEW_STEMS.has(v.toLowerCase()) || familyOf(v, false) !== null || nameKind([v]) === "preview"
+  );
+}
+
 /** FNV-1a, for ids of names without a usable slug. */
 function fnv(s: string): string {
   let h = 0x811c9dc5;
@@ -162,6 +174,8 @@ interface Bucket {
   admin: boolean;
   family: Family | null;
   names: Map<string, number>;
+  /** Names known only in lower case; used when no event kept the tool's spelling. */
+  lowerNames: Map<string, number>;
   tools: Set<string>;
   firstSeen: number;
   sources: Map<string, EnvironmentSource>;
@@ -659,6 +673,7 @@ export function inferSetup(
           admin: adminIds.has(id),
           family: fam,
           names: new Map(),
+          lowerNames: new Map(),
           tools: new Set(),
           firstSeen: ms(s.at),
           sources: new Map(),
@@ -669,7 +684,8 @@ export function inferSetup(
       }
       if (fam && !b.family && !b.admin) b.family = fam;
       if (fam) b.members.add(value);
-      b.names.set(value, (b.names.get(value) ?? 0) + 1);
+      const names = s.caseLost ? b.lowerNames : b.names;
+      names.set(value, (names.get(value) ?? 0) + 1);
       b.tools.add(s.source);
       if (source && b.sources.size < MAX_SOURCES) {
         b.sources.set(
@@ -683,6 +699,7 @@ export function inferSetup(
 
   // Keep the busiest environments within the mapping limit (admin ones always).
   let list = [...buckets.values()];
+  for (const b of list) if (b.names.size === 0) b.names = b.lowerNames;
   if (list.length > MAPPING_LIMITS.environments) {
     list = list
       .sort((a, b) => Number(b.admin) - Number(a.admin) || b.signals.length - a.signals.length)

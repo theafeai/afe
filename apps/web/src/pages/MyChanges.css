@@ -1,0 +1,471 @@
+/* My changes (AFE-103). Tokens only (docs/design-system.md). A change is a row of
+   three parts: what it is, where it has reached (the track), and what you can do. */
+/* Wider than --content-w: the track is wide data. */
+.page.mine-page {
+  max-width: 1320px;
+}
+
+.mine-asme {
+  display: flex;
+  gap: 0.375rem;
+  align-items: flex-start;
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.mine-asme .icon {
+  width: 0.8125rem;
+  height: 0.8125rem;
+  flex: none;
+  margin-top: 0.1875rem;
+}
+.mine-asme strong {
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.mine-hints {
+  display: grid;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+.mine-hint {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+}
+.mine-hint .icon {
+  flex: none;
+  margin-top: 0.1875rem;
+}
+.mine-hint p {
+  margin: 0;
+}
+
+.mine-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+  align-items: center;
+  margin: 0 0 var(--space-5);
+}
+.mine-note {
+  margin: 0;
+}
+
+.mine-list {
+  display: grid;
+  gap: var(--space-4);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.mine-list > li {
+  animation: rise 0.45s var(--ease) both;
+}
+.mine-list > li:nth-child(2) {
+  animation-delay: 40ms;
+}
+.mine-list > li:nth-child(3) {
+  animation-delay: 80ms;
+}
+.mine-list > li:nth-child(n + 4) {
+  animation-delay: 120ms;
+}
+
+/* A glass panel per change (.glass-2). The columns are fixed so that the tracks of
+   all the cards line up. */
+.mine-chg {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr) 208px;
+  gap: var(--space-4) var(--space-5);
+  align-items: center;
+  padding: var(--space-5);
+}
+/* The screen's one attention item: the first change that needs you has the warn edge
+   and a faint ring, without a glow or motion (ADR 0022 decision 3). */
+.mine-chg.attn {
+  border-color: var(--warn-border);
+  box-shadow:
+    inset 3px 0 0 var(--warn),
+    0 0 0 4px color-mix(in srgb, var(--warn-fill) 12%, transparent);
+}
+/* Many environments: what it is and what you can do share a line, and the track has
+   the card's full width under them. */
+.mine-chg-stack {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.mine-chg-stack .mine-where {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+.mine-chg-stack .mine-acts {
+  flex-flow: row wrap;
+  justify-content: flex-end;
+  align-self: start;
+  max-width: 480px;
+}
+
+.mine-chg-id {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem var(--space-2);
+  align-items: center;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+.mine-chg-id code {
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+}
+.mine-chg-id .tm {
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 5px;
+}
+.mine-kind {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  color: var(--text-2);
+}
+.mine-kind .icon {
+  width: 0.8125rem;
+  height: 0.8125rem;
+}
+.mine-chg-title {
+  margin: 0.3125rem 0 var(--space-1);
+  font-size: var(--fs-base);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+.mine-chg-title a {
+  text-decoration: none;
+}
+.mine-chg-title a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--border-strong);
+}
+.mine-chg-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 0.625rem;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.mine-chg-meta code {
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+}
+
+.mine-chg-main {
+  min-width: 0;
+}
+.mine-where {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.mine-head {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--text);
+}
+.mine-head > :first-child {
+  flex: none;
+  margin-top: calc((1lh - 14px) / 2);
+}
+/* The live ring is 11px: centre it where the 14px marks sit. */
+.mine-head > .spin {
+  margin: calc((1lh - 11px) / 2) 1.5px 0;
+}
+.mine-head > span:last-child {
+  min-width: 0;
+}
+.mine-head-clock {
+  display: inline-grid;
+  color: var(--warn);
+}
+.mine-head-clock .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.mine-head-info > .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  color: var(--muted);
+}
+
+/* The track: Checks, then each of the org's environments in its order. Each rail is
+   drawn by the stop before it, in the colour of the tool that did the next step,
+   fading from one brand colour to the next at a hand-off. Stops share the line
+   equally, but none is ever narrower than its name or its note's longest word (the
+   automatic minimum size), so a track that does not fit wraps to another line. */
+.mine-track {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: var(--space-4);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.mine-stop {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 0.375rem;
+  flex: 1 1 84px;
+  max-width: 100%;
+  padding-right: var(--space-2);
+}
+.mine-stop::before {
+  content: "";
+  position: absolute;
+  left: 1.875rem;
+  right: 0.375rem;
+  top: 10px;
+  height: 2px;
+  border-radius: 2px;
+  background: repeating-linear-gradient(90deg, var(--border-strong) 0 4px, transparent 4px 8px);
+}
+.mine-stop:last-child::before {
+  display: none;
+}
+.mine-stop.r-done::before {
+  top: 9.5px;
+  height: 3px;
+  background: linear-gradient(90deg, var(--t), var(--t-next, var(--t)));
+}
+.mine-stop.r-live::before {
+  top: 9.5px;
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    var(--t),
+    color-mix(in srgb, var(--t-next, var(--t)) 70%, transparent) 60%,
+    transparent
+  );
+}
+
+.mine-sn {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--muted);
+}
+.mine-sn .si {
+  width: 22px;
+  height: 22px;
+}
+.mine-sn .si > svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.mine-sn .spin {
+  width: 22px;
+  height: 22px;
+  -webkit-mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - 3.5px),
+    black calc(100% - 3px)
+  );
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), black calc(100% - 3px));
+}
+.mine-sn-todo {
+  border: 2px solid var(--border-strong);
+}
+.mine-sn-na {
+  border: 2px dotted var(--border-strong);
+}
+.mine-sn-na::after {
+  content: "";
+  width: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--muted);
+}
+.mine-sn-wait {
+  border: 2px dashed var(--warn);
+  color: var(--warn);
+}
+.mine-sn-wait .icon {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.mine-stop-l {
+  display: flex;
+  gap: 0.3125rem;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.mine-stop-l .tm {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 5px;
+}
+.mine-stop-l,
+.mine-stop .env-chip {
+  min-height: 24px;
+  white-space: nowrap;
+}
+.mine-stop .env-chip {
+  font-size: var(--fs-xs);
+}
+/* Full width: columns of one size, wide enough for a long name, not stretched. */
+.mine-chg-stack .mine-stop {
+  flex: 0 0 auto;
+  width: 144px;
+  min-width: min-content;
+}
+.mine-stop-s {
+  overflow-wrap: break-word;
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+  color: var(--text-2);
+}
+.mine-stop-s-wait {
+  color: var(--warn-text);
+  font-weight: 550;
+}
+.mine-stop-s-fail {
+  color: var(--bad-text);
+  font-weight: 550;
+}
+.mine-stop-s-todo,
+.mine-stop-s-na {
+  color: var(--muted);
+}
+
+.mine-acts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  align-items: stretch;
+}
+.mine-acts .btn {
+  justify-content: center;
+}
+.mine-acts .action-off {
+  justify-items: stretch;
+}
+.mine-more {
+  margin-top: var(--space-4);
+}
+
+.mine-key-rail {
+  width: 1.875rem;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--t), var(--t-next, var(--t)));
+}
+
+@media (max-width: 1360px) {
+  .mine-chg {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .mine-acts {
+    flex-flow: row wrap;
+    justify-content: flex-end;
+    align-self: start;
+    max-width: 480px;
+  }
+  .mine-where {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+@media (max-width: 860px) {
+  .mine-chg {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    padding: var(--space-4);
+  }
+  .mine-where,
+  .mine-chg-stack .mine-where {
+    grid-column: auto;
+    grid-row: auto;
+  }
+  .mine-acts,
+  .mine-chg-stack .mine-acts {
+    flex-flow: row wrap;
+    align-self: auto;
+    max-width: none;
+  }
+  .mine-acts .btn {
+    flex: 1 1 auto;
+  }
+  .mine-acts .action-off {
+    flex: 1 1 100%;
+  }
+  /* On a phone the track turns vertical. */
+  .mine-track {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+  .mine-stop,
+  .mine-chg-stack .mine-stop {
+    width: auto;
+    min-width: 0;
+    grid-template-columns: 22px fit-content(60%) minmax(0, 1fr);
+    align-items: center;
+    gap: 0 0.625rem;
+    padding: 0;
+  }
+  .mine-stop::before {
+    left: 10px;
+    right: auto;
+    top: 24px;
+    bottom: -10px;
+    width: 2px;
+    height: auto;
+    background: repeating-linear-gradient(180deg, var(--border-strong) 0 4px, transparent 4px 8px);
+  }
+  .mine-stop.r-done::before {
+    left: 9.5px;
+    top: 24px;
+    width: 3px;
+    height: auto;
+    background: linear-gradient(180deg, var(--t), var(--t-next, var(--t)));
+  }
+  .mine-stop.r-live::before {
+    left: 9.5px;
+    top: 24px;
+    width: 3px;
+    height: auto;
+    background: linear-gradient(
+      180deg,
+      var(--t),
+      color-mix(in srgb, var(--t-next, var(--t)) 70%, transparent) 60%,
+      transparent
+    );
+  }
+  /* A name longer than its column wraps between words inside its chip. */
+  .mine-stop .env-chip {
+    border-radius: var(--radius);
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  .mine-stop-s {
+    grid-column: 3;
+  }
+}

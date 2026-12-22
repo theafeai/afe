@@ -13,9 +13,14 @@ import type { FastifyBaseLogger } from "fastify";
 import { repositoryKey } from "@afe/core";
 import type { Connection } from "@afe/core";
 import { listConnections } from "@afe/db";
+import type { Secret } from "@afe/core/security";
 import {
   COMPARE_PERMISSION,
   GitHubApiError,
+  GitHubHttp,
+  isCommitSha,
+  parseComparison,
+  type GitHubCompareResponse,
   GitHubNetworkError,
   GitHubRateLimitError,
   hasPermission,
@@ -109,7 +114,16 @@ export interface ContainmentOptions {
   cacheEntries?: number;
   /** Persist results in `commit_comparisons`. Default true. */
   persistCache?: boolean;
+  /** HTTP client for comparisons made with a person's own GitHub token (tests). */
+  userHttp?: GitHubHttp;
   clock?: () => number;
+}
+
+/** A person's own GitHub credential for one request (AFE-99). Never logged. */
+export interface UserGitHubCredential {
+  token: Secret;
+  /** Rate-limit bucket, e.g. `containment:<tenant>:<user>`. */
+  bucket: string;
 }
 
 /** The repository is unknown to the tenant (no placements and no connection selecting it). */
@@ -252,7 +266,10 @@ interface CompareContext {
 
 export class ContainmentService {
   readonly cache: ComparisonCache;
-  readonly #opts: Required<Omit<ContainmentOptions, "clock" | "cacheEntries" | "persistCache">>;
+  readonly #opts: Required<
+    Omit<ContainmentOptions, "clock" | "cacheEntries" | "persistCache" | "userHttp">
+  >;
+  readonly #userHttp: GitHubHttp;
   readonly #clock: () => number;
 
   constructor(
@@ -263,6 +280,8 @@ export class ContainmentService {
     options: ContainmentOptions = {},
   ) {
     this.#clock = options.clock ?? Date.now;
+    // Never retries: a person's view degrades to "unknown" rather than waiting.
+    this.#userHttp = options.userHttp ?? new GitHubHttp({ maxRetries: 0 });
     this.#opts = {
       maxEnvironments: options.maxEnvironments ?? 10,
       requestTimeoutMs: options.requestTimeoutMs ?? 10_000,
@@ -428,6 +447,75 @@ export class ContainmentService {
     return this.#compare(() => this.#access(tenantId, repo), tenantId, repo, x, l, {
       deadline: this.#clock() + (options.timeoutMs ?? this.#opts.requestTimeoutMs),
     });
+  }
+
+  /**
+   * `isContained` for a person's own view (AFE-99, ADR 0020): the comparison
+   * runs with the person's own linked GitHub token, never the App
+   * installation. The caller must already have established that the person
+   * can read `repository` (their access rules list it); only then may a
+   * cached comparison be served, since ancestry of two commits is a fact of
+   * a repository they can read. Results computed here are cached like any
+   * other comparison. Never throws for GitHub failures.
+   */
+  async isContainedAs(
+    tenantId: string,
+    repository: string,
+    commit: string,
+    liveCommit: string,
+    user: UserGitHubCredential,
+    options: { timeoutMs?: number } = {},
+  ): Promise<ContainmentVerdict> {
+    const repo = githubRepositoryName(repository);
+    const x = commitArgument(commit);
+    const l = commitArgument(liveCommit);
+    if (!repo || !x || !l) throw new TypeError("invalid repository or commit");
+    if (sameCommit(x, l)) {
+      return {
+        contained: true,
+        reasonCode: "same_commit",
+        reason: "the live commit is this commit",
+        comparison: null,
+        cached: false,
+      };
+    }
+    const key = { tenantId, repository: repo, base: x, head: l };
+    const hit = await this.cache.get(key);
+    if (hit) return verdictOf(hit, true);
+    if (!isCommitSha(x) || !isCommitSha(l)) throw new TypeError("invalid commit");
+    const [owner, name] = repo.split("/") as [string, string];
+    const seg = (v: string) => encodeURIComponent(v);
+    try {
+      const { data } = await withTimeout(
+        this.#userHttp.request<GitHubCompareResponse>({
+          method: "GET",
+          path: `/repos/${seg(owner)}/${seg(name)}/compare/${x}...${l}`,
+          query: { per_page: 1 },
+          token: user.token,
+          bucket: user.bucket,
+        }),
+        options.timeoutMs ?? this.#opts.compareTimeoutMs,
+      );
+      const comparison = parseComparison(data);
+      await this.cache.put(key, comparison);
+      return verdictOf(comparison, false);
+    } catch (err) {
+      const v = failureVerdict(err);
+      if (v.reasonCode === "forbidden") {
+        return {
+          ...v,
+          reason: `GitHub refused the comparison with your account (${(err as GitHubApiError).status}); your token may lack contents: read for this repository`,
+        };
+      }
+      if (v.reasonCode === "commit_not_found") {
+        return {
+          ...v,
+          reason:
+            "GitHub does not show one of the commits to your account (unknown commit, removed by a force-push, or no access)",
+        };
+      }
+      return v;
+    }
   }
 
   /**

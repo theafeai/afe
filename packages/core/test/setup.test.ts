@@ -140,6 +140,30 @@ describe("inferSetup (ADR 0019 rules)", () => {
     ]);
   });
 
+  it("keeps the tool's spelling when approvals outnumber deployments", () => {
+    const name = "Production – APAC";
+    // Stored approvals: correlation keys are lower-cased, data keeps the names.
+    const approval = (min: number, data: Record<string, unknown>): InferenceEvent => {
+      const e = review(name, min);
+      return {
+        ...e,
+        target: { ...e.target, environment: null },
+        correlation: { environments: ["production – apac", "production – web"] },
+        data,
+      };
+    };
+    const named = { environments: [name, "Production – web"] };
+    const nameOf = (events: InferenceEvent[]) =>
+      inferSetup(events, { mapping: emptyMapping(), adminEnvironmentIds: [] }).find(
+        (f) => f.subject.includes("production-apac") && f.field === "name",
+      )?.value;
+    expect(nameOf([approval(1, named), approval(2, named)])).toBe(name);
+    // Without the names in data, a deployment's spelling still wins over the count.
+    const lossy = [approval(1, {}), approval(2, {}), approval(3, {})];
+    expect(nameOf([...lossy, gh({ env: name, min: 5, sha: "c1" })])).toBe(name);
+    expect(nameOf(lossy)).toBe("production – apac");
+  });
+
   it("orders by the way changes move: staging before production (strong)", () => {
     const s = factOf(facts, "staging", "order")!;
     const p = factOf(facts, "production", "order")!;

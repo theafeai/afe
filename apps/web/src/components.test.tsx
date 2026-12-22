@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ConnectionWithHealth } from "./api/types.ts";
 import { setFetch } from "./api/client.ts";
+import { AccessContext } from "./access.tsx";
 import { GapBanners, ToolLegend } from "./components.tsx";
 import { Router } from "./router.tsx";
 
@@ -89,11 +90,19 @@ describe("ToolLegend", () => {
         ]}
       />,
     );
-    expect(legend().textContent).toContain("no tools connected");
+    expect(legend().textContent).toContain("none observing now");
     expect(legend().textContent).not.toMatch(/\d tools? connected/);
     expect(item("GitHub").className).toContain("lg-off");
     expect(item("GitHub").textContent).toContain("suspended");
     expect(item("Vercel").textContent).toContain("disconnected");
+  });
+
+  it("shows a GitHub connection's Actions as their own tool, as the matrix does", async () => {
+    setFetch(async () => Response.json({ connections: [conn("1", "github", "acme", false)] }));
+    render(<ToolLegend />);
+    const region = await screen.findByRole("region", { name: "Legend" });
+    expect(await within(region).findByText("2 tools connected", { exact: false })).toBeTruthy();
+    expect(item("GitHub Actions").getAttribute("class")).toContain("t-ghactions");
   });
 
   it("counts tools with an active connection and lists the others after them", () => {
@@ -128,5 +137,28 @@ describe("ToolLegend", () => {
     expect(await within(legend()).findByText("1 tool connected", { exact: false })).toBeTruthy();
     expect(item("ArgoCD").textContent).toContain("suspended");
     expect(item("Vercel").textContent).toContain("not connected");
+  });
+
+  it("shows a managed user the tools they may see, on pages that pass no connections", async () => {
+    const asked: string[] = [];
+    setFetch(async (input) => {
+      asked.push(String(input));
+      return Response.json({
+        observedTools: [
+          { tool: "github_actions", state: "observing" },
+          { tool: "argocd", state: "not_observing" },
+        ],
+      });
+    });
+    const session = { principal: { managedUser: true, roles: ["viewer"] } } as never;
+    render(
+      <AccessContext.Provider value={{ session, profile: null }}>
+        <ToolLegend />
+      </AccessContext.Provider>,
+    );
+    expect(await screen.findByText("1 tool connected", { exact: false })).toBeTruthy();
+    expect(item("GitHub Actions").className).not.toContain("lg-off");
+    expect(item("ArgoCD").textContent).toContain("not observing");
+    expect(asked.every((u) => u.includes("/api/me"))).toBe(true);
   });
 });

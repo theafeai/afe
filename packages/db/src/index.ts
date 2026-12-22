@@ -80,16 +80,39 @@ export {
   type ObservationGapRecord,
 } from "./connection-health.ts";
 export {
+  displayToolSql,
+  eventAccessSql,
   eventFilterSql,
   getLatestSeq,
   getRawPayload,
   InvalidCursorError,
+  queryEventPage,
   queryEvents,
+  type EventPageExtensions,
+  type EventPageResult,
   type EventOrder,
   type QueryEventsOptions,
   type QueryEventsPage,
   type StoredRawPayload,
 } from "./event-query.ts";
+export {
+  activityAccessSql,
+  activityKindSql,
+  MAX_RELATED_EVENTS,
+  mergedPullRequestsForCommits,
+  myChangeIdsSql,
+  myChangeSql,
+  queryActivity,
+  relatedActivityEvents,
+  type ActivityQueryOptions,
+  type MergedPullRequest,
+} from "./activity-query.ts";
+export {
+  carriedKey,
+  changesCarriedWith,
+  type CarriedChange,
+  type CarriedCommit,
+} from "./carried-changes.ts";
 export {
   changeMapping,
   countMappingServices,
@@ -165,3 +188,4 @@ export * from "./users.ts";
 export * from "./github-admin-identities.ts";
 export * from "./email.ts";
 export * from "./identities.ts";
+export * from "./my-changes.ts";

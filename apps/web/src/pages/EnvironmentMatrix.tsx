@@ -1,13 +1,13 @@
 import { ScopeNotice, useAccess } from "../access.tsx";
 /**
- * Environment matrix (AFE-24), the landing view: services × environments,
+ * Environment matrix (AFE-24), the Environments page: services × environments,
  * what is live in each cell, since when, how it got there and how sure Afe
  * is. Built on `GET /api/environments/state` (docs/correlation.md). Rows and
  * columns come from the mapping; targets no rule maps are shown in an
  * explicit "Unmapped" row/column, never guessed. Uncertainty (ambiguous,
  * unknown, weak, observation gaps, a stale computation) is always visible.
  *
- * The open cell is kept in the URL (`/?service=…&environment=…[&target=…]`),
+ * The open cell is kept in the URL (`/environments?service=…&environment=…[&target=…]`),
  * so the history panel can be linked to and the back button closes it.
  */
 import {
@@ -30,6 +30,7 @@ import {
   type MatrixCell,
   type ServiceColumn,
 } from "../api/environments.ts";
+import { shownTool } from "../api/m3.ts";
 import {
   Empty,
   ErrorBox,
@@ -90,12 +91,13 @@ function CellButton({
   onFocusPos: () => void;
 }) {
   const p = cell.live;
+  const tool = shownTool(p);
   const label = liveLabel(p);
   const certainty = certaintyOf(cell.live.attribution);
   const evidence = p.commits[0]?.via ?? p.notes[0];
   const uncertain = certainty.level === "ambiguous" || certainty.level === "unknown";
   const others = cell.targets.length - 1 + cell.targetsOmitted;
-  const target = `${toolLabel(p.source)} · ${p.label}${
+  const target = `${toolLabel(tool)} · ${p.label}${
     others > 0 ? ` · +${others} more target${others > 1 ? "s" : ""}` : ""
   }`;
   const note =
@@ -121,8 +123,8 @@ function CellButton({
     <button
       type="button"
       ref={setRef}
-      className={`env-cell env-cell-${certainty.level}${cell.gap.flagged ? " env-cell-gap" : ""} t-${p.source}`}
-      data-tool={p.source}
+      className={`env-cell env-cell-${certainty.level}${cell.gap.flagged ? " env-cell-gap" : ""} t-${tool}`}
+      data-tool={tool}
       data-r={pos[0]}
       data-c={pos[1]}
       tabIndex={active ? 0 : -1}
@@ -153,8 +155,8 @@ function CellButton({
           </span>
         )}
         <span aria-hidden="true">·</span>
-        <span className="env-cell-tool" title={toolLabel(p.source)}>
-          {cellToolLabel(p.source)}
+        <span className="env-cell-tool" title={toolLabel(tool)}>
+          {cellToolLabel(tool)}
         </span>
       </span>
       <span className="env-sr">
@@ -432,7 +434,7 @@ function EmptyMatrix({ connected, days }: { connected: boolean | null; days: num
         </li>
         <li>
           <strong>Deploy.</strong> The next deployment, sync or rollback appears here. Recent
-          activity is also on the <Link to="/events">event timeline</Link>.
+          activity is also in <Link to="/activity">Activity</Link>.
         </li>
       </ol>
     </Empty>
@@ -441,6 +443,7 @@ function EmptyMatrix({ connected, days }: { connected: boolean | null; days: num
 
 export function EnvironmentMatrix() {
   useDocumentTitle("Environments");
+  const { managed } = useAccess();
   const [params, setParams] = useSearchParams();
   const state = useAsync((s) => environmentsApi.state(s), []);
   const connections = useAsync((s) => api.connections(s), []);
@@ -507,7 +510,8 @@ export function EnvironmentMatrix() {
     selService && selEnv
       ? `${nameOf(data?.services, selService)} in ${nameOf(data?.environments, selEnv)}`
       : "";
-  const connected = connections.data ? connections.data.connections.length > 0 : null;
+  // A managed user's connections list is always empty, which says nothing about the tools.
+  const connected = connections.data && !managed ? connections.data.connections.length > 0 : null;
   const noMappingYet =
     data !== null &&
     data.cells.length > 0 &&
@@ -541,7 +545,7 @@ export function EnvironmentMatrix() {
           </button>
         </div>
       </header>
-      <ToolLegend sources={connections.data?.connections.map((c) => c.source) ?? []} />
+      <ToolLegend />
       <ScopeNotice />
 
       {!data && state.loading ? (

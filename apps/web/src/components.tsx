@@ -8,7 +8,9 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { useAccess } from "./access.tsx";
 import { ApiError, api } from "./api/client.ts";
+import { legendConnections, m3Api, observedLegend } from "./api/m3.ts";
 import type { ConnectionWithHealth, HealthState, ObservationMethod } from "./api/types.ts";
 import { formatDateTime, formatRelative, humanize } from "./format.ts";
 import { Link } from "./router.tsx";
@@ -136,16 +138,19 @@ export function ErrorBox({
 export function Empty({
   title,
   icon,
+  heading: Heading = "h3",
   children,
 }: {
   title: string;
   icon?: ReactNode;
+  /** The title's level: `h2` right under a page's `h1`, `h1` when it is the whole page. */
+  heading?: "h1" | "h2" | "h3";
   children?: ReactNode;
 }) {
   return (
     <div className="empty">
       {icon && <span className="empty-icon">{icon}</span>}
-      <h3>{title}</h3>
+      <Heading className="empty-title">{title}</Heading>
       {children}
     </div>
   );
@@ -177,7 +182,10 @@ export function ToolBadge({ source }: { source: string }) {
 }
 
 /** What the legend needs to know about a connection. */
-export type LegendConnection = Pick<ConnectionWithHealth, "source" | "status">;
+export type LegendConnection = Pick<ConnectionWithHealth, "source"> & {
+  /** `not_observing`: known only from `/api/me`, which does not say why. */
+  status: ConnectionWithHealth["status"] | "not_observing";
+};
 
 /**
  * Why a tool on screen is not observing (AFE-119): its connections' status when they
@@ -195,11 +203,11 @@ function offState(statuses: readonly string[]): string {
  * each with its logo, name and stroke swatch, then the screen's own `keys` and Afe's
  * key. Hovering or focusing a tool fades everything on the page from the other tools.
  *
- * "N tools connected" counts only tools with an active connection, the ones Afe can
- * observe now (AFE-119). Tools on screen whose connections are suspended, revoked,
- * pending or disconnected stay listed, after the others, in a secondary state with
- * the reason. Pass `connections` when the page has loaded them; otherwise the legend
- * loads them itself to know their status.
+ * "N tools connected" counts only the listed tools with an active connection, the ones
+ * Afe can observe now (AFE-119); with none, it says "none observing now". Tools on
+ * screen whose connections are suspended, revoked, pending or disconnected stay
+ * listed, after the others, in a secondary state with the reason. Pass `connections` when the page has loaded them; otherwise the legend
+ * loads them itself to know their status (for a managed user, from `/api/me`).
  */
 export function ToolLegend({
   sources,
@@ -212,14 +220,22 @@ export function ToolLegend({
   counts?: Readonly<Record<string, number>>;
   keys?: ReactNode;
 }) {
-  const loaded = useAsync(
-    (signal) => (connections ? Promise.resolve(null) : api.connections(signal)),
-    [connections === undefined],
+  const { managed } = useAccess();
+  const loaded = useAsync<readonly LegendConnection[] | null>(
+    async (signal) => {
+      if (connections) return null;
+      // The connections list is for administrators; a managed user gets the tools they may see.
+      if (managed) return observedLegend((await m3Api.me(signal)).observedTools);
+      const list = (await api.connections(signal)).connections;
+      return Array.isArray(list) ? legendConnections(list) : null;
+    },
+    [connections === undefined, managed],
   );
-  const known: readonly LegendConnection[] | null =
-    connections ?? (Array.isArray(loaded.data?.connections) ? loaded.data.connections : null);
+  const known: readonly LegendConnection[] | null = connections ?? loaded.data ?? null;
   const shown = [...new Set(sources ?? known?.map((c) => c.source) ?? [])];
-  const observing = new Set(known?.filter((c) => c.status === "active").map((c) => c.source));
+  const observing = new Set(
+    known?.filter((c) => c.status === "active" && shown.includes(c.source)).map((c) => c.source),
+  );
   const off = (t: string) => known !== null && !observing.has(t);
   const tools = [...shown.filter((t) => !off(t)), ...shown.filter(off)];
   const ref = useRef<HTMLElement>(null);
@@ -229,6 +245,8 @@ export function ToolLegend({
       el.classList.toggle("dim", tool !== null && el.dataset.tool !== tool);
   }, []);
   useEffect(() => () => fade(null), [fade]);
+  const strip = useRef<HTMLUListElement>(null);
+  useLegendLayout(ref, strip, tools.length > 0);
   if (tools.length === 0) return null;
   return (
     <section className="legend" aria-label="Legend" ref={ref}>
@@ -239,12 +257,12 @@ export function ToolLegend({
           <span>
             ·{" "}
             {observing.size === 0
-              ? "no tools connected"
+              ? "none observing now"
               : `${observing.size} ${observing.size === 1 ? "tool" : "tools"} connected`}
           </span>
         )}
       </span>
-      <ul className="legend-tools">
+      <ul className="legend-tools" ref={strip}>
         {tools.map((t) => {
           const reason = off(t)
             ? offState(known!.filter((c) => c.source === t).map((c) => c.status))
@@ -272,6 +290,43 @@ export function ToolLegend({
       <LegendKey keys={keys} />
     </section>
   );
+}
+
+/**
+ * Publishes the sticky legend's height as `--legend-h`, so a sticky heading pins under
+ * it however many lines it takes, and marks the sides on which its tool strip (one line
+ * on a phone) has more to scroll to, which fade.
+ */
+function useLegendLayout(
+  legend: RefObject<HTMLElement | null>,
+  strip: RefObject<HTMLElement | null>,
+  shown: boolean,
+) {
+  useEffect(() => {
+    const el = legend.current;
+    const row = strip.current;
+    if (!shown || !el || !row) return;
+    const root = document.documentElement;
+    const update = () => {
+      root.style.setProperty("--legend-h", `${el.offsetHeight}px`);
+      row.toggleAttribute("data-more-before", row.scrollLeft > 1);
+      row.toggleAttribute(
+        "data-more-after",
+        row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+      );
+    };
+    update();
+    row.addEventListener("scroll", update, { passive: true });
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    ro?.observe(el);
+    ro?.observe(row);
+    for (const child of row.children) ro?.observe(child);
+    return () => {
+      row.removeEventListener("scroll", update);
+      ro?.disconnect();
+      root.style.removeProperty("--legend-h");
+    };
+  }, [legend, strip, shown]);
 }
 
 /**

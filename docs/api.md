@@ -58,20 +58,22 @@ source RBAC, token scopes) has no `reason` and is a real permission error.
 
 ## Endpoints
 
-| Method and path                                       | Purpose                                                                                      |
-| ----------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `GET /api/events`                                     | Filtered, paginated event list, each with provenance                                         |
-| `GET /api/events/:id`                                 | One event: full canonical event, provenance, raw payload                                     |
-| `GET /api/events/:id/raw`                             | The raw source payload bytes (download, for debugging)                                       |
-| `GET /api/deployments`                                | "Who deployed what to where, and when" view across tools                                     |
-| `/api/mapping/...`                                    | Environment and service mapping (see [below](#environment-and-service-mapping))              |
-| `GET /api/containment`                                | Is commit X included in what is live, per environment (see [below](#commit-containment))     |
-| `GET /api/environments/state`                         | What is live where: service × environment matrix (see [below](#environments-and-journeys))   |
-| `GET /api/environments/:service/:environment/history` | Placements of one matrix cell over time, with their causes                                   |
-| `GET /api/journeys`                                   | Where a commit went: change → CI → artifact → config → deploy → runtime                      |
-| `GET /api/events/:id/links`                           | Events related to one event, with typed evidence and confidence                              |
-| `/api/drift/...`                                      | Drift and untracked deploy findings, settings (see [below](#drift-findings))                 |
-| `/api/setup`                                          | Inferred setup and admin overrides (see [below](#setup-inferred-environments-and-overrides)) |
+| Method and path                                       | Purpose                                                                                        |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `GET /api/events`                                     | Filtered, paginated event list, each with provenance                                           |
+| `GET /api/events/:id`                                 | One event: full canonical event, provenance, raw payload                                       |
+| `GET /api/events/:id/raw`                             | The raw source payload bytes (download, for debugging)                                         |
+| `GET /api/deployments`                                | "Who deployed what to where, and when" view across tools                                       |
+| `GET /api/activity`                                   | One feed of everything, rolled up per activity, drift and gaps inline (see [below](#activity)) |
+| `/api/mapping/...`                                    | Environment and service mapping (see [below](#environment-and-service-mapping))                |
+| `GET /api/containment`                                | Is commit X included in what is live, per environment (see [below](#commit-containment))       |
+| `GET /api/environments/state`                         | What is live where: service × environment matrix (see [below](#environments-and-journeys))     |
+| `GET /api/environments/:service/:environment/history` | Placements of one matrix cell over time, with their causes                                     |
+| `GET /api/journeys`                                   | Where a commit went: change → CI → artifact → config → deploy → runtime                        |
+| `GET /api/events/:id/links`                           | Events related to one event, with typed evidence and confidence                                |
+| `/api/drift/...`                                      | Drift and untracked deploy findings, settings (see [below](#drift-findings))                   |
+| `/api/setup`                                          | Inferred setup and admin overrides (see [below](#setup-inferred-environments-and-overrides))   |
+| `GET /api/me`, `GET /api/me/changes`                  | Who am I to Afe; my changes and where each has got to (see [below](#my-changes))               |
 
 Errors: `400 {"error":"bad_request","message":...}` for invalid parameters
 (including unknown parameters: a typo never silently widens a query),
@@ -79,32 +81,33 @@ Errors: `400 {"error":"bad_request","message":...}` for invalid parameters
 
 ## Filters
 
-Shared by `/api/events` and `/api/deployments`. List
+Shared by `/api/events`, `/api/deployments` and `/api/activity`. List
 parameters can be repeated or comma-separated (`source=github,vercel`, at most
 50 values). Values of one parameter are OR-ed; different parameters are
 AND-ed.
 
-| Parameter                                                         | Matches                                                                                                               |
-| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `source`                                                          | `source` (`github`, `vercel`, `argocd`, `afe`, ...)                                                                   |
-| `action`                                                          | exact action, or a prefix written `deployment.*`, `argocd.sync.*`                                                     |
-| `actor`                                                           | id, or login (case-insensitive), of the actor **or** its `onBehalfOf` **or** `triggeredBy`                            |
-| `actorId`, `actorLogin`                                           | the primary actor only (`actorLogin` case-insensitive)                                                                |
-| `actorType`                                                       | `user`, `bot`, `token`, `system`, `unknown`                                                                           |
-| `targetType`, `targetId`, `targetName`                            | `target.type` / `.id` / `.name`                                                                                       |
-| `environment`                                                     | `target.environment` or `correlation.environments`, case-insensitive                                                  |
-| `repository`                                                      | `target.repository` (case-insensitive) or `correlation.repositories`; `acme/api`, URLs and `host/owner/name` all work |
-| `project`, `application`, `cluster`, `namespace`                  | the target field                                                                                                      |
-| `ref`                                                             | `target.ref` or `correlation.refs`; `main` also matches `refs/heads/main` and `refs/tags/main`                        |
-| `trigger` (`triggerType`)                                         | `trigger.type` (`push`, `manual`, `auto_sync`, `promotion`, ...)                                                      |
-| `outcome`                                                         | `succeeded`, `failed`, `pending`, ...                                                                                 |
-| `method` (`observationMethod`)                                    | provenance: `webhook`, `poll`, `reconciliation`, `backfill`, `stream`, `internal`                                     |
-| `connectionId`, `sourceEventId`                                   | exact                                                                                                                 |
-| `commitSha` (`commit`)                                            | full SHA exactly, or 7–39 hex characters as a prefix                                                                  |
-| `imageRef`, `imageDigest`, `deploymentId`, `runId`, `pullRequest` | correlation keys (see [event model](event-model.md#correlation-keys))                                                 |
-| `from` (`occurredFrom`), `to` (`occurredTo`)                      | `occurredAt` in `[from, to)`; ISO 8601 with offset                                                                    |
-| `recordedFrom`, `recordedTo`                                      | `recordedAt` in `[from, to)`                                                                                          |
-| `seqFrom`, `seqTo`                                                | per-tenant storage order (`seq`), inclusive                                                                           |
+| Parameter                                                         | Matches                                                                                                                  |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `source`                                                          | `source` (`github`, `vercel`, `argocd`, `afe`, ...)                                                                      |
+| `tool`                                                            | the [display tool](#display-tool) (`github`, `github_actions`, `argocd`, `vercel`, `terraform`, `afe`), case-insensitive |
+| `action`                                                          | exact action, or a prefix written `deployment.*`, `argocd.sync.*`                                                        |
+| `actor`                                                           | id, or login (case-insensitive), of the actor **or** its `onBehalfOf` **or** `triggeredBy`                               |
+| `actorId`, `actorLogin`                                           | the primary actor only (`actorLogin` case-insensitive)                                                                   |
+| `actorType`                                                       | `user`, `bot`, `token`, `system`, `unknown`                                                                              |
+| `targetType`, `targetId`, `targetName`                            | `target.type` / `.id` / `.name`                                                                                          |
+| `environment`                                                     | `target.environment` or `correlation.environments`, case-insensitive                                                     |
+| `repository`                                                      | `target.repository` (case-insensitive) or `correlation.repositories`; `acme/api`, URLs and `host/owner/name` all work    |
+| `project`, `application`, `cluster`, `namespace`                  | the target field                                                                                                         |
+| `ref`                                                             | `target.ref` or `correlation.refs`; `main` also matches `refs/heads/main` and `refs/tags/main`                           |
+| `trigger` (`triggerType`)                                         | `trigger.type` (`push`, `manual`, `auto_sync`, `promotion`, ...)                                                         |
+| `outcome`                                                         | `succeeded`, `failed`, `pending`, ...                                                                                    |
+| `method` (`observationMethod`)                                    | provenance: `webhook`, `poll`, `reconciliation`, `backfill`, `stream`, `internal`                                        |
+| `connectionId`, `sourceEventId`                                   | exact                                                                                                                    |
+| `commitSha` (`commit`)                                            | full SHA exactly, or 7–39 hex characters as a prefix                                                                     |
+| `imageRef`, `imageDigest`, `deploymentId`, `runId`, `pullRequest` | correlation keys (see [event model](event-model.md#correlation-keys))                                                    |
+| `from` (`occurredFrom`), `to` (`occurredTo`)                      | `occurredAt` in `[from, to)`; ISO 8601 with offset                                                                       |
+| `recordedFrom`, `recordedTo`                                      | `recordedAt` in `[from, to)`                                                                                             |
+| `seqFrom`, `seqTo`                                                | per-tenant storage order (`seq`), inclusive                                                                              |
 
 The pure function `eventMatchesFilter` in `@afe/core` is the reference
 definition; the SQL selects exactly the same events (tested).
@@ -135,9 +138,10 @@ pages.
 
 ## Items and provenance
 
-Each list item is `{ "event": <canonical event>, "provenance": {...} }`. The
-`event` is exactly the stored canonical event (see
-[event-model.md](event-model.md)).
+Each list item is `{ "event": <canonical event>, "tool": "<display tool>", "provenance": {...} }`.
+The `event` is exactly the stored canonical event (see
+[event-model.md](event-model.md)); `tool` is derived from it when it is read
+(see [Display tool](#display-tool)).
 
 ```json
 "provenance": {
@@ -158,6 +162,7 @@ Each list item is `{ "event": <canonical event>, "provenance": {...} }`. The
 ```json
 {
   "event": { ... },
+  "tool": "github_actions",
   "provenance": { ... },
   "rawPayload": {
     "id": "…", "sha256": "…", "contentType": "application/json", "sizeBytes": 2048,
@@ -190,7 +195,7 @@ deployment family across tools: `deployment.created`, `.status_updated`,
 ```json
 {
   "eventId": "…", "seq": 17, "when": "2026-10-01T10:03:00.000Z",
-  "source": "vercel", "action": "deployment.promoted", "outcome": "succeeded",
+  "source": "vercel", "tool": "vercel", "action": "deployment.promoted", "outcome": "succeeded",
   "who":  { "type": "user", "id": "u_9", "login": "alice", "name": null, "onBehalfOf": null, "triggeredBy": null },
   "what": { "commitShas": ["…"], "refs": ["refs/heads/main"], "imageRefs": [], "imageDigests": [], "deploymentIds": ["vercel:dpl_1"] },
   "where": { "environment": "production", "targetType": "project", "targetId": "prj_1", "project": "web", "application": null, "cluster": null, ... },
@@ -228,6 +233,119 @@ curl "$AFE/api/deployments?source=argocd&application=payments&trigger=manual,api
 # Deployments Afe only learned about through reconciliation (missed webhooks)
 curl "$AFE/api/events?action=deployment.*&method=reconciliation"
 ```
+
+## Display tool
+
+GitHub Actions is its own tool inside GitHub (ADR 0021 decision 1). Every event
+the API returns carries `tool`, derived from the event when it is read (stored
+events never change; `displayToolOf` in `@afe/core` is the reference, and the
+SQL behind `tool=` selects exactly the same events):
+
+| Events                                                                                                   | `tool`           |
+| -------------------------------------------------------------------------------------------------------- | ---------------- |
+| GitHub `workflow_run.*`, `workflow_job.*`, `repository_dispatch.*`                                       | `github_actions` |
+| GitHub `deployment.review_*`, `deployment.protection_rule_requested`                                     | `github_actions` |
+| GitHub deployments created by a workflow (linked run, the `github-actions` app or `github-actions[bot]`) | `github_actions` |
+| GitHub deployments created by another tool's GitHub App (`vercel`, `terraform-cloud`)                    | that tool        |
+| Everything else from GitHub (pushes, refs, pull requests, releases, packages, other deployments)         | `github`         |
+| Other sources                                                                                            | the source       |
+
+Journeys, environment history and event links carry `tool` on each event
+summary and placement as well.
+
+## Activity
+
+`GET /api/activity` is one newest-first feed of everything Afe observed, in
+place of the separate events and deployments views (AFE-104). It accepts every
+[filter](#filters) (including `tool=`), `limit` (1–500, default 100) and
+`cursor`, plus:
+
+| Parameter | Meaning                                                                                                                                                                          |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`    | Repeatable presets: `changes`, `runs`, `deployments`, `approvals`, `drift`, `gaps`, `actions`. Absent: every kind.                                                               |
+| `me=true` | Only "my changes": GitHub events whose actor or triggering user is your linked numeric GitHub id, or pull requests you authored. Nothing when your GitHub account is not linked. |
+
+Kinds (by action; each event has exactly one):
+
+| Kind          | Actions                                                                                                       |
+| ------------- | ------------------------------------------------------------------------------------------------------------- |
+| `changes`     | `ref.*`, `pull_request.*`, `release.*`                                                                        |
+| `runs`        | `workflow_run.*`, `workflow_job.*`, `repository_dispatch.*`, `artifact.*`, `terraform.plan.*`                 |
+| `approvals`   | `deployment.review_requested`, `.review_approved`, `.review_rejected`, `deployment.protection_rule_requested` |
+| `deployments` | the [deployments](#get-apideployments) actions, `terraform.apply.*`, `terraform.destroy.*`                    |
+| `drift`       | `drift.finding.*`                                                                                             |
+| `gaps`        | `observation_gap.*`                                                                                           |
+| `actions`     | everything else (configuration and connection changes, Argo CD application changes, deleted deployments, …)   |
+
+The feed is always newest first: `order=asc` is rejected.
+
+```json
+{
+  "items": [
+    {
+      "id": "<event id>",
+      "activityId": "act_3f1c…",
+      "kind": "deployments",
+      "tool": "github_actions",
+      "action": "deployment.status_updated",
+      "title": "Payments deployed to prod-us",
+      "outcome": "succeeded",
+      "occurredAt": "…",
+      "firstAt": "…",
+      "transitions": 3,
+      "earlierUpdates": 0,
+      "actor": { "id": "123456", "name": "samt", "kind": "user" },
+      "placement": { "service": "Payments", "environment": "prod-us", "productionLike": true },
+      "changes": [{ "repository": "acme/payments", "sha": "7f3c…", "number": 4211, "title": null }],
+      "drift": null,
+      "gap": null,
+      "url": "https://…"
+    }
+  ],
+  "nextCursor": "…",
+  "snapshotSeq": 1234
+}
+```
+
+- **Rollup.** An activity is one source object: a workflow run (all attempts,
+  with its jobs), a GitHub or Vercel deployment and its statuses, a review
+  request and its decision, a pull request, an Argo CD sync operation, a
+  Terraform operation, a drift finding or an observation gap. Its transitions on
+  one page collapse into one item at the newest of them; `transitions` counts
+  them, `firstAt` is the earliest transition known (this page and later ones),
+  `earlierUpdates` counts its transitions on later pages. An activity already
+  shown on an earlier page of the same traversal is not repeated, so a page can
+  hold fewer than `limit` items while `nextCursor` is not null. Pushes and other
+  events that are not part of a larger object are their own activity. Rollup
+  only ever counts events you can see that match the same filters.
+- **`title`** is plain text built from names the tools report. Render it as
+  text, never as markup. Environments appear under their display name (configured
+  or inferred), else as the tool spelled them; filtering by environment ignores case.
+- **`placement`**: service and environment names from the
+  [mapping](environment-mapping.md), with `productionLike`; drift findings use
+  the finding's placement; `null` when nothing is mapped (and for gaps).
+- **`changes`** (deployments only, up to 20): what the deployment carried. First
+  the commits the tool reported, each with the pull request whose merge commit it
+  is when Afe saw that merge. Then the rest of the batch: the other changes of the
+  push that commit was the head of, pull requests first, then commits no merged
+  pull request explains. Branch commits of a listed pull request are folded into it
+  when Afe saw the branch's pushes. Only pushes and pull requests you can see, in
+  the deployment's own repository, are used. Commits of earlier pushes that were
+  not deployed on their own are not listed. `title` is `null`: pull request titles and commit
+  subjects are not stored.
+- **`drift`**: `{ severity: "warn" | "bad", summary }` for drift items
+  (`high` and `critical` findings are `bad`), otherwise `null`.
+- **`gap`**: `{ connection, connectionName, since, until }` for observation
+  gaps (`connection` is the connection id, `connectionName` its display name or
+  `null` when unknown, `until` is `null` while the gap is open), otherwise
+  `null`.
+- **`url`**: the tool's own `https` link for the item, when known; for a drift
+  item, the path of Afe's finding page (`/drift/<finding id>`).
+
+**Access.** A managed user sees tool events through their own tool access
+(ADR 0020). Drift items are shown only when every evidence event of the finding
+is visible to them (as `GET /api/drift/findings`); gap items only when they can
+see at least one event that connection observed from that tool.
 
 ## Commit containment
 
@@ -278,6 +396,169 @@ is `commit` included in the live commit? Details, permissions and limits:
 - `404 {"error":"not_found"}` when the tenant has neither recent placements
   of the repository nor a GitHub connection covering it (also for another
   tenant's repository). `400` for invalid parameters.
+
+## My changes
+
+The signed-in person's own pull requests and commits, and where each has got to
+(AFE-103, viewer access, managed users allowed). Every read goes through the
+caller's access rules (ADR 0020): a change, its title and its environments appear
+only for repositories the caller can read. Responses are `no-store`.
+
+### `GET /api/me`
+
+```json
+{
+  "principal": { "id": "…", "name": "Sam Torres", "admin": false },
+  "github": { "linked": true, "login": "samt", "id": 123456 },
+  "tools": [{ "tool": "github", "linked": true }],
+  "observedTools": [
+    { "tool": "github", "state": "observing" },
+    { "tool": "github_actions", "state": "observing" }
+  ],
+  "hints": [{ "code": "missing_pull_requests_permission", "message": "…" }]
+}
+```
+
+- `github.id` is the numeric GitHub user id from the linked identity; changes are
+  matched by it, never by login. `linked` is false until GitHub is linked in Profile.
+- `tools`: the caller's tools in Source mode (administrators: GitHub only).
+- `observedTools`: the tools for the colour legend and tool chips, as
+  [display tools](#display-tool). `state` is `observing` while any of the tool's
+  connections is active, otherwise `not_observing` (suspended, revoked, pending or
+  disconnected). Administrators and viewers get every tool with a connection (a
+  GitHub connection brings both `github` and `github_actions`). Managed users get
+  only the tools of events they can see in the retention window, with the state of
+  the connections those events came through, so a tool, repository or connection
+  outside their access is never revealed. Connection names, ids and counts are never
+  returned.
+- `hints[].code`: `named_user_required` (no named Afe user, for example a viewer
+  token), `github_not_linked`, `missing_pull_requests_permission` and
+  `missing_contents_permission` (an active GitHub App installation lacks
+  `pull_requests: read` or `contents: read`, so pull requests or pushes are not seen).
+
+### `GET /api/me/changes`
+
+Query: `state` (`open`, default, or `all`), `repository` (`owner/name`),
+`reviewed` (`true` also lists changes the caller only reviewed, that is approved
+or rejected a deployment of; pull request reviews are not observed yet), `limit` (1 to 100, default
+25), `cursor`. Unknown parameters answer `400`.
+
+What counts as the caller's, by numeric GitHub id (never the login): the same rule
+as the Activity feed's "only mine": a GitHub event whose actor or triggering user
+(`actor.triggeredBy`) is the caller, or a pull request event of a pull request they
+authored (`data.author.id`). Each such event is attributed to the pull request or
+commit it is about (pushes, runs and deployments they started, pull requests they
+opened or merged). A commit is folded into its pull request when the pull request
+names it (head or merge commit) or a run says it belongs to one. Without a linked
+GitHub account the list is empty (an identity whose account was unlinked does not
+count). Both endpoints use one definition of the rule (`isMyChange` in
+`@afe/core`, `myChangeIdsSql` in `@afe/db`) and one resolver of who the caller
+is, so My changes and "only mine" never disagree.
+
+```json
+{
+  "items": [
+    {
+      "change": {
+        "kind": "pr",
+        "state": "merged",
+        "repository": "acme/payments",
+        "number": 4211,
+        "sha": "7f3c9a1…",
+        "title": "Retry card authorisation once on 502",
+        "author": { "login": "samt", "id": 123456 },
+        "openedAt": "2026-11-24T09:12:00.000Z",
+        "mergedAt": "2026-11-24T10:01:00.000Z",
+        "url": "https://github.com/acme/payments/pull/4211"
+      },
+      "reach": {
+        "latest": {
+          "state": "waiting",
+          "environment": "Production",
+          "on": { "kind": "team", "name": "release-managers" },
+          "since": "2026-11-24T10:20:00.000Z"
+        },
+        "checks": { "state": "passed", "at": "…", "tool": "github_actions" },
+        "environments": [
+          {
+            "id": "staging",
+            "name": "Staging",
+            "productionLike": false,
+            "state": "reached",
+            "at": "…",
+            "tool": "github_actions",
+            "current": true
+          },
+          {
+            "id": "production",
+            "name": "Production",
+            "productionLike": true,
+            "state": "waiting",
+            "at": "…",
+            "tool": "github_actions",
+            "current": false
+          }
+        ],
+        "shipped": false
+      },
+      "actions": [
+        {
+          "id": "github.review_deployment",
+          "label": "Review pending deployments",
+          "allowed": false,
+          "reason": "GitHub doesn't list you as a reviewer for Production.",
+          "target": { "kind": "run", "eventId": "…", "connectionId": "…" }
+        }
+      ]
+    }
+  ],
+  "nextCursor": null,
+  "snapshotSeq": 81234
+}
+```
+
+- `change.kind`: `pr` or `commit`. `change.state` (pull requests): `open`, `draft`,
+  `merged` or `closed`, from the stored pull request events (`draft` only for events
+  stored since AFE-103); `null` for commits or when not observed. `sha` is the merge commit of a merged pull
+  request, else its newest head; `title` is the PR title or the commit's subject
+  line (first line, at most 200 characters, control, bidi and zero-width characters
+  removed), or `null` when not observed. Render it as plain text.
+- `reach.environments[]`: the organisation's own environments that appear in the
+  caller's view, in the organisation's order (mapping and inferred setup, ADR 0019),
+  then unmapped tool environments of this repository. `state`: `reached` (a
+  placement of this change, of a commit that carried it on (merge commit, the head
+  of a batch), or a live commit that contains it, see
+  [containment](containment.md#managed-users-afe-99)), `deploying`, `waiting` (an
+  approval the tool records), `failed`, `not_yet` (the repository deploys there,
+  this change has not) or `not_deployed_here` (the repository does not deploy
+  there). `current`: still live there.
+  `name` is the configured or inferred name, else the tool's own spelling.
+- `reach.shipped`: `reached` in every production-like environment the change is
+  expected in. An environment is expected unless it is `not_deployed_here` or a
+  short-lived preview. When no production-like environment is expected, every
+  expected one must be `reached`; when none is expected, `false`. Always `false` for
+  a closed, unmerged pull request.
+- `reach.latest.state`: `waiting` when an approval is open, otherwise the newest of
+  `deployed`, `deploying`, `failed`, `building`, `built`; `not_started` when nothing
+  is seen. `on.kind`: `person`, `team`, `tool` or `unknown`.
+- `reach.checks.state`: workflow runs of the change's own commits, latest attempt of
+  each: `running`, `failed`, `passed` or `none`.
+- `actions[]`: catalog operations (`github.rerun_failed`,
+  `github.review_deployment`). `target: {kind, eventId, connectionId}` is what the
+  existing prepare/confirm endpoints take: `kind` is `run` for both (reviewing a
+  pending deployment is an operation on its workflow run), `eventId` the run's
+  event, `connectionId` the GitHub connection that observed it. `allowed` is a prediction from the
+  caller's link, Afe policy and the reviewers GitHub listed; the action endpoints
+  check live with GitHub.
+- `state=open` leaves out closed, unmerged pull requests, and changes with no checks
+  running or failing that have shipped (`reach.shipped`) or whose repository deploys
+  nowhere but previews. An open pull request is always listed.
+- Ordering: newest activity first. `cursor` continues the same query (same
+  parameters and access) pinned to `snapshotSeq`; a cursor from another query
+  answers `400`. At most 200 changes are evaluated per request; `nextCursor`
+  continues from there.
+- Containment comparisons: at most 3 per change and 20 per request, 3 s each,
+  cached.
 
 ## Environments and journeys
 
@@ -567,7 +848,10 @@ in the window carries the commit in that repository.
   ([commit containment](#commit-containment)); `containment` then lists
   `{placementEventId, liveCommitSha, contained, reason, environmentKey}` and
   included ones appear in `environments` with `via: "containment"`. Without
-  it `containment` is `null` and no GitHub call is made.
+  it `containment` is `null` and no GitHub call is made. For a locally managed
+  user the comparison uses their own linked GitHub account and runs only for a
+  repository their access lists; without a linked account it is `[]`
+  ([containment.md](containment.md#managed-users-afe-99)).
 
 ### `GET /api/events/:id/links`
 
