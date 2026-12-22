@@ -31,7 +31,7 @@ import { ToolMark, icons } from "../icons.tsx";
 import { Link, useSearchParams } from "../router.tsx";
 import { usePaged } from "../usePaged.ts";
 import { EnvironmentChip } from "./environments-ui.tsx";
-import { legendConnections, legendSources, shortTime, useLiveRefresh } from "./m3-ui.tsx";
+import { legendSources, legendTools, shortTime, useLiveRefresh } from "./m3-ui.tsx";
 import "./Activity.css";
 
 /** The kind presets: one choice, or all. `/deployments` and `/drift` land on theirs. */
@@ -209,7 +209,7 @@ function Feed({ items }: { items: ActivityItem[] }) {
       {groups.map((g) => (
         <section key={g.key} className="day" aria-label={g.label}>
           <h3 className="day-heading">{g.label}</h3>
-          <ol className="act-list">
+          <ol className="act-list glass-2">
             {g.items.map((it) => (
               <ActivityRow key={it.activityId || it.id} item={it} />
             ))}
@@ -370,6 +370,8 @@ export function Activity() {
   const [params, setParams] = useSearchParams();
   const key = params.toString();
   const connections = useAsync((s) => api.connections(s), []);
+  // Only a managed person needs `/api/me` here: their connections list is empty.
+  const me = useAsync((s) => (managed ? m3Api.me(s) : Promise.resolve(null)), [managed]);
   const envState = useAsync((s) => environmentsApi.state(s), []);
   const page = usePaged(
     key,
@@ -379,17 +381,14 @@ export function Activity() {
   const extraPages = page.items.length > 50;
   useLiveRefresh(page.reload, !extraPages && !page.loading);
 
-  const legend = legendConnections(connections.data?.connections);
+  const legend = legendTools(connections.data?.connections, me.data?.observedTools, managed);
   const sources = legendSources(legend);
-  // A managed person sees only the tools their own logins reach (ADR 0020); GitHub
-  // Actions comes with GitHub.
+  // `observedTools` is already what a managed person may see (ADR 0020). Without it,
+  // keep to the tools their own logins reach; GitHub Actions comes with GitHub.
+  const mayShow = (t: string) =>
+    Boolean(me.data?.observedTools) || visibleTool(t === "ghactions" ? "github" : t);
   const tools =
-    sources.length > 0
-      ? [
-          ...sources.filter((t) => t !== "afe" && visibleTool(t === "ghactions" ? "github" : t)),
-          "afe",
-        ]
-      : [];
+    sources.length > 0 ? [...sources.filter((t) => t !== "afe" && mayShow(t)), "afe"] : [];
   const environments = useMemo(() => {
     const cols = envState.data?.environments ?? [];
     const named = cols
@@ -482,7 +481,7 @@ export function Activity() {
 
   const name = session?.principal.name ?? "Me";
   return (
-    <div className="page act-page">
+    <div className="page">
       <header className="page-header">
         <div>
           <h1>Activity</h1>

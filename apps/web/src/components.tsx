@@ -177,7 +177,10 @@ export function ToolBadge({ source }: { source: string }) {
 }
 
 /** What the legend needs to know about a connection. */
-export type LegendConnection = Pick<ConnectionWithHealth, "source" | "status">;
+export type LegendConnection = Pick<ConnectionWithHealth, "source"> & {
+  /** `not_observing`: known only from `/api/me`, which does not say why. */
+  status: ConnectionWithHealth["status"] | "not_observing";
+};
 
 /**
  * Why a tool on screen is not observing (AFE-119): its connections' status when they

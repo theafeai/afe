@@ -5,7 +5,7 @@
  */
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import type { ConnectionWithHealth } from "../api/types.ts";
-import type { ChangeAction } from "../api/m3.ts";
+import { webTool, type ChangeAction, type ObservedTool } from "../api/m3.ts";
 import type { LegendConnection } from "../components.tsx";
 import { icons } from "../icons.tsx";
 
@@ -23,6 +23,24 @@ export function legendConnections(
     if (c.source === "github") out.push({ source: "ghactions", status: c.status });
   }
   return out;
+}
+
+/**
+ * The legend's view of the tools for one person. The connections list is for
+ * administrators and arrives empty for a managed user, who gets the tools `/api/me`
+ * says they may see (AFE-103). Without that field the tools are unknown, and the
+ * legend falls back to whatever the connections say.
+ */
+export function legendTools(
+  connections: readonly ConnectionWithHealth[] | null | undefined,
+  observed: readonly ObservedTool[] | null | undefined,
+  managed: boolean,
+): LegendConnection[] {
+  if (!managed || !observed) return legendConnections(connections);
+  return observed.map((t) => ({
+    source: webTool(t.tool),
+    status: t.state === "observing" ? "active" : "not_observing",
+  }));
 }
 
 /** The tools on screen for a set of connections, in a stable order, without repeats. */

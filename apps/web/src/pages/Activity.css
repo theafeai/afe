@@ -1,12 +1,8 @@
 /* Activity (AFE-104). Tokens only (docs/design-system.md). One feed on a spine: each
    row's logo node is ringed in its tool's brand colour (ADR 0021 decision 4); drift
    and observation gaps sit inline with a dashed warn node. */
-.page.act-page {
-  max-width: 80rem;
-}
-
 /* Filters: kind presets and "Only mine", tool chips, then the fields. */
-.act-filters {
+.filters.act-filters {
   display: grid;
   gap: var(--space-3);
 }
@@ -32,16 +28,15 @@
   align-items: center;
   gap: 0.4375rem;
   padding: 3px 0.75rem 3px 3px;
-  border: 1px solid var(--border);
+  border: 1px dashed var(--border-strong);
   border-radius: var(--radius-pill);
-  background: var(--surface);
-  color: var(--text-2);
+  background: transparent;
+  color: var(--muted);
   font: inherit;
   font-size: var(--fs-sm);
   font-weight: 500;
   cursor: pointer;
   transition:
-    box-shadow 0.2s,
     border-color 0.2s,
     background 0.2s;
 }
@@ -51,14 +46,20 @@
   border-radius: 50%;
 }
 .act-tchip:hover {
-  border-color: var(--border-strong);
+  color: var(--text);
 }
-/* A tool chip that is on: its own brand colour (a tool's mark, not a status). */
+/* On: a glass chip edged in the tool's brand colour, with its logo. Off: dashed and
+   muted, its logo greyed. All are on by default, so the colour stays in the edge and
+   the logo (ADR 0022). */
 .act-tchip[aria-pressed="true"] {
-  border-color: color-mix(in srgb, var(--t) 60%, transparent);
-  background: color-mix(in srgb, var(--t) var(--tint), var(--surface));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--t) 10%, transparent);
-  color: var(--t-text);
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--t) 45%, transparent);
+  background: var(--glass-pill);
+  color: var(--text);
+}
+.act-tchip[aria-pressed="false"] .tm {
+  filter: grayscale(1);
+  opacity: 0.55;
 }
 .act-frow {
   display: flex;
@@ -76,30 +77,23 @@
   color: var(--muted);
 }
 
-/* The feed: day headings, then rows on a spine. */
-.act-feed .day-heading {
-  display: flex;
-  gap: 0.625rem;
-  align-items: center;
-}
-.act-feed .day-heading::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--border);
+/* The feed: day headings, then a glass panel (.glass-2) of rows on a spine. */
+/* The day pins under the sticky legend, not behind it. */
+.legend ~ .act-feed .day-heading {
+  top: calc(var(--sticky-top) + 68px);
 }
 .act-list {
   position: relative;
   list-style: none;
-  margin: 0 0 var(--space-3);
-  padding: 0;
+  margin: 0 0 var(--space-6);
+  padding: var(--space-2);
 }
 .act-list::before {
   content: "";
   position: absolute;
-  left: 6.6875rem;
-  top: 0;
-  bottom: 0;
+  left: calc(var(--space-2) + var(--space-3) + 72px + 22px);
+  top: var(--space-4);
+  bottom: var(--space-4);
   width: 1px;
   background: var(--border);
 }
@@ -110,17 +104,17 @@
 }
 .act-link {
   display: grid;
-  grid-template-columns: 4.5rem 2.75rem minmax(0, 1fr) auto;
-  gap: 0 var(--space-1);
+  grid-template-columns: 72px 44px minmax(0, 1fr) auto;
+  gap: 0;
   align-items: start;
-  padding: 0.625rem;
-  border-radius: 10px;
+  padding: var(--space-3);
+  border-radius: var(--radius);
   color: inherit;
   text-decoration: none;
   transition: background var(--dur) var(--ease);
 }
 .act-link:hover {
-  background: color-mix(in srgb, var(--t, var(--muted)) 6%, transparent);
+  background: var(--glass-inset);
   text-decoration: none;
 }
 .act-link:focus-visible {
@@ -185,7 +179,7 @@
   align-items: center;
   font-size: var(--fs-sm);
 }
-.act-where .icon {
+.act-where > .icon {
   width: 0.8125rem;
   height: 0.8125rem;
   color: var(--muted);
@@ -194,7 +188,6 @@
   font-weight: 550;
 }
 .act-updates {
-  font-family: var(--mono);
   font-size: var(--fs-xs);
 }
 .act-meta {
@@ -251,6 +244,10 @@
 }
 
 @media (max-width: 640px) {
+  /* The rows start at the panel's edge here, so a pinned day would cover them. */
+  .legend ~ .act-feed .day-heading {
+    position: static;
+  }
   .act-frow .field {
     flex: 1 1 100%;
   }
@@ -259,10 +256,10 @@
     width: 100%;
   }
   .act-list::before {
-    left: 1.5rem;
+    left: calc(var(--space-2) + var(--space-1) + 18px);
   }
   .act-link {
-    grid-template-columns: 2.5rem minmax(0, 1fr) auto;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
     gap: var(--space-1) var(--space-2);
     padding: 0.625rem var(--space-1);
   }

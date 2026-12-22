@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { App } from "../App.tsx";
 import { setFetch } from "../api/client.ts";
 import type { Me, MyChange } from "../api/m3.ts";
-import { m3Changes, m3Connections, m3Me } from "../fixtures/m3.ts";
+import { m3Changes, m3Connections, m3Me, m3WideChanges } from "../fixtures/m3.ts";
 import { changeGroup, headline } from "./MyChanges.tsx";
 
 const NOW = new Date("2026-11-24T16:00:00Z");
@@ -12,6 +14,7 @@ let requests: string[] = [];
 let me: Me;
 let changes: MyChange[];
 let failChanges = false;
+let managed = false;
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -21,6 +24,7 @@ beforeEach(() => {
   me = m3Me();
   changes = m3Changes(NOW);
   failChanges = false;
+  managed = false;
   setFetch(async (url) => {
     requests.push(url);
     const u = new URL(url, "http://afe.test");
@@ -29,13 +33,15 @@ beforeEach(() => {
         principal: {
           id: "u-maya",
           tenantId: "default",
-          roles: ["admin"],
+          roles: managed ? [] : ["admin"],
+          managedUser: managed,
           kind: "session",
           name: "Maya Kerr",
         },
       });
     if (u.pathname === "/api/me") return json(200, me);
-    if (u.pathname === "/api/connections") return json(200, { connections: m3Connections(NOW) });
+    if (u.pathname === "/api/connections")
+      return json(200, { connections: managed ? [] : m3Connections(NOW) });
     if (u.pathname === "/api/me/changes") {
       if (failChanges) return json(503, { message: "GitHub did not answer" });
       return json(200, { items: changes, nextCursor: null, snapshotSeq: 12 });
@@ -176,6 +182,67 @@ describe("My changes (AFE-103)", () => {
     ).toHaveLength(2);
   });
 
+  it("shows a managed person the legend of the tools they may see (bug 1)", async () => {
+    managed = true;
+    me = m3Me({
+      observedTools: [
+        { tool: "github", state: "observing" },
+        { tool: "github_actions", state: "observing" },
+        { tool: "argocd", state: "not_observing" },
+      ],
+    });
+    render(<App />);
+    const legend = await screen.findByRole("region", { name: "Legend" });
+    expect(within(legend).getByText(/2 tools connected/)).toBeTruthy();
+    expect(within(legend).getByText("GitHub Actions")).toBeTruthy();
+    expect(within(legend).getByText("ArgoCD").textContent).toContain("not observing");
+    expect(within(legend).queryByText("Vercel")).toBeNull();
+  });
+
+  it("treats missing observedTools as unknown: no legend, and the page still works", async () => {
+    managed = true;
+    const { observedTools: _, ...old } = m3Me();
+    me = old as Me;
+    render(<App />);
+    expect(await row("Idempotency key on refunds")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Legend" })).toBeNull();
+  });
+
+  it("keeps ten environments whole and told apart, in order (bug 3)", async () => {
+    changes = m3WideChanges(NOW);
+    render(<App />);
+    const r = await row("Retry card authorisation once on 502");
+    const stops = within(within(r).getByRole("list")).getAllByRole("listitem");
+    expect(stops).toHaveLength(11);
+    const names = stops.slice(1).map((s) => s.querySelector(".env-chip")!.textContent);
+    expect(names).toEqual([
+      "Previews",
+      "dev",
+      "integration",
+      "qa-sandbox",
+      "billing-staging",
+      "staging",
+      "Load test",
+      "Production – web (production-like)",
+      "Production – apac (production-like)",
+      "Production – emea (production-like)",
+    ]);
+    // Every card moves its track to the full width together.
+    for (const a of within(screen.getByRole("list", { name: "Your changes" })).getAllByRole(
+      "article",
+    ))
+      expect(a.className).toContain("mine-chg-stack");
+  });
+
+  it("never cuts a name or breaks a word: the track wraps instead (bug 3)", () => {
+    const css = readFileSync(join(import.meta.dirname, "MyChanges.css"), "utf8");
+    const track = css.match(/\n\.mine-track \{([^}]*)\}/)![1]!;
+    expect(track).toMatch(/flex-wrap:\s*wrap/);
+    expect(css).not.toMatch(
+      /overflow-wrap:\s*anywhere|word-break|text-overflow|overflow:\s*hidden/,
+    );
+  });
+
   it("asks for the pull requests you reviewed", async () => {
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: /Reviewed by me/ }));
@@ -254,6 +321,27 @@ describe("change state", () => {
       },
     };
     expect(changeGroup(onMe, "maya-k")).toBe("you");
+  });
+
+  it("takes shipped from the server, after closed and needs you (bug 2)", () => {
+    const as = (c: MyChange, shipped: boolean): MyChange => ({
+      ...c,
+      reach: { ...c.reach, shipped },
+    });
+    // Live in every production, although Previews and others never got it.
+    const wide = m3WideChanges(NOW)[1]!;
+    expect(changeGroup(wide, "maya-k")).toBe("shipped");
+    // The client has no rule of its own: the same reach, not shipped, is in flight.
+    expect(changeGroup(as(wide, false), "maya-k")).toBe("flight");
+    expect(changeGroup(as(prFailing!, true), "maya-k")).toBe("you");
+    expect(changeGroup(as(m3Changes(NOW).at(-1)!, true), "maya-k")).toBe("closed");
+    const waitsOnMe = as(waiting!, true);
+    waitsOnMe.reach.latest = {
+      state: "waiting",
+      environment: "prod-us",
+      on: { kind: "person", name: "maya-k" },
+    };
+    expect(changeGroup(waitsOnMe, "maya-k")).toBe("you");
   });
 
   it("writes one honest headline", () => {

@@ -6,6 +6,7 @@
  * GitHub lets them see; `hints[]` from `/api/me` say what is missing and why.
  */
 import { useMemo, type ReactNode } from "react";
+import { useAccess } from "../access.tsx";
 import { api, toolLinkState } from "../api/client.ts";
 import {
   m3Api,
@@ -36,13 +37,7 @@ import { Link, useSearchParams } from "../router.tsx";
 import { usePaged } from "../usePaged.ts";
 import { EnvironmentChip } from "./environments-ui.tsx";
 import { ToolPageError } from "./tool-link.tsx";
-import {
-  ActionControl,
-  legendConnections,
-  legendSources,
-  shortTime,
-  useLiveRefresh,
-} from "./m3-ui.tsx";
+import { ActionControl, legendSources, legendTools, shortTime, useLiveRefresh } from "./m3-ui.tsx";
 import "./MyChanges.css";
 
 // --- Grouping -----------------------------------------------------------------------
@@ -71,9 +66,9 @@ function waitsOnMe(on: WaitingOn | null | undefined, login: string | null): bool
 }
 
 /**
- * Where a change stands for its author. Needs you: it failed (checks or a
- * deployment) or waits on you by name. Shipped: it reached every environment it
- * goes to and nothing is still moving. Everything else is in flight.
+ * Where a change stands for its author, the first that applies: closed without
+ * merging; needs you (it failed, in checks or a deployment, or waits on you by name);
+ * shipped, which the server decides (`reach.shipped`); otherwise in flight.
  */
 export function changeGroup(item: MyChange, login: string | null): ChangeGroup {
   const { latest, checks, environments } = item.reach;
@@ -85,15 +80,7 @@ export function changeGroup(item: MyChange, login: string | null): ChangeGroup {
     (latest.state === "waiting" && waitsOnMe(latest.on, login))
   )
     return "you";
-  const goes = environments.filter((e) => e.state !== "not_deployed_here");
-  if (
-    !isOpenPr(item.change) &&
-    goes.length > 0 &&
-    goes.every((e) => e.state === "reached") &&
-    checks.state !== "running"
-  )
-    return "shipped";
-  return "flight";
+  return item.reach.shipped ? "shipped" : "flight";
 }
 
 function matches(item: MyChange, filter: ChangeFilter, login: string | null): boolean {
@@ -379,15 +366,25 @@ function repoKey(repository: string) {
     : `github.com/${repository}`;
 }
 
+/**
+ * More environments, or longer names, than the track's column holds in one line: the
+ * track then takes the card's full width and wraps, so every name stays whole.
+ */
+export const isLongTrack = ({ reach: { environments } }: MyChange) =>
+  environments.length > 4 || environments.some((e) => e.name.length > 12);
+
 export function ChangeRow({
   item,
   login,
   attention,
+  stacked = isLongTrack(item),
   now = new Date(),
 }: {
   item: MyChange;
   login: string | null;
   attention: boolean;
+  /** The track under the change instead of beside it; the same for the whole list. */
+  stacked?: boolean;
   now?: Date;
 }) {
   const c = item.change;
@@ -402,7 +399,10 @@ export function ChangeRow({
     (c.kind === "pr" ? `Pull request #${c.number}` : `Commit ${c.sha?.slice(0, 7) ?? ""}`.trim());
   return (
     <li>
-      <article className={`mine-chg${attention ? " attn" : ""}`} aria-labelledby={id}>
+      <article
+        className={`mine-chg glass-2${stacked ? " mine-chg-stack" : ""}${attention ? " attn" : ""}`}
+        aria-labelledby={id}
+      >
         <div className="mine-chg-main">
           <div className="mine-chg-id">
             <ToolMark source="github" tile />
@@ -522,6 +522,7 @@ function Hints({ hints }: { hints: MeHint[] }) {
 
 export function MyChanges() {
   useDocumentTitle("My changes");
+  const { managed } = useAccess();
   const [params, setParams] = useSearchParams();
   const filter = (CHANGE_FILTERS.find((f) => f.id === params.get("show"))?.id ??
     "all") as ChangeFilter;
@@ -549,7 +550,7 @@ export function MyChanges() {
   const extraPages = page.items.length > 25;
   useLiveRefresh(page.reload, linked && !extraPages && !page.loading);
 
-  const legend = legendConnections(connections.data?.connections);
+  const legend = legendTools(connections.data?.connections, me.data?.observedTools, managed);
   const sources = legendSources(legend);
   const counts = useMemo(() => {
     const n: Record<ChangeFilter, number> = {
@@ -575,6 +576,7 @@ export function MyChanges() {
         .sort((a, b) => GROUP_ORDER[a.g] - GROUP_ORDER[b.g] || a.i - b.i),
     [page.items, filter, login],
   );
+  const stacked = page.items.some(isLongTrack);
   const attentionIndex = list.findIndex((x) => x.g === "you");
 
   const set = (patch: Record<string, string | null>) => {
@@ -643,6 +645,7 @@ export function MyChanges() {
                 item={item}
                 login={login}
                 attention={i === attentionIndex}
+                stacked={stacked}
               />
             ))}
           </ol>
@@ -740,8 +743,7 @@ export function MyChanges() {
               Reviewed by me
             </button>
             <span className="mine-note small muted">
-              Needs you first, then in flight, then shipped. Review and checks before merge stay in
-              GitHub.
+              Needs you first, then in flight, then shipped.
             </span>
           </div>
         </>
