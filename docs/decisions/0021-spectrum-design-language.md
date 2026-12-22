@@ -1,6 +1,8 @@
 # ADR 0021: Spectrum design language
 
-- Status: Accepted
+- Status: Accepted. Superseded in part by
+  [ADR 0022](0022-spectrum-calm-liquid-glass.md): decisions 5, 5.1, 6 and 7 and the
+  website addendum, as listed there. Decision 12 updated for the Ink mark (D-0053)
 - Date: 2026-11-23
 - Decided by: the product owner, after reviewing three directions and three revisions of
   the chosen one
@@ -133,7 +135,10 @@ hand-offs between tools (gradients), and it marks the few things that need atten
     fonts from a CDN. Page titles are 30px/650 with -0.035em tracking. The ADR 0012 size
     tokens stay, with `--fs-xl` moving from 28px to 30px.
 12. **Logo.** The wordmark "afe" with a spectrum dot. The favicon and the Afe tool mark
-    are an "a" on a spectrum tile.
+    are the wordmark's "a" on an `--ink` tile (paper in dark, like the primary button)
+    with a small cool-spectrum dot, a faint sheen and a lit rim, on a continuous-corner
+    tile (D-0053, AFE-137; this replaces the original "a" on a spectrum tile). The
+    favicon is one SVG that follows the colour scheme, with a PNG fallback for Safari.
 
 ## What this supersedes
 

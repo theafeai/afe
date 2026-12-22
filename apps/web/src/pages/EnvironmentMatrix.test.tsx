@@ -351,7 +351,8 @@ describe("Environment matrix (AFE-24)", () => {
     const certain = await cellOf("Shop API", 0);
     expect(within(certain).getByText("4f2c9b8")).toBeTruthy();
     expect(within(certain).getByText("certain")).toBeTruthy();
-    expect(within(certain).getByText("deploy")).toBeTruthy();
+    // Two-line cells (AFE-133, D-0044): the kind shows only when it is not a plain deploy.
+    expect(within(certain).queryByText("deploy")).toBeNull();
     expect(within(certain).getByText(/ago/).closest("time")!.getAttribute("title")).toMatch(
       /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/,
     );

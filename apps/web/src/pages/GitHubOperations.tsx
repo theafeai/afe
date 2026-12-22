@@ -347,7 +347,7 @@ function RepositoryPicker({
         </button>
         {open && (
           <div
-            className="gh-repository-menu"
+            className="gh-repository-menu glass-3"
             id="gh-repository-menu"
             role="dialog"
             aria-label="Choose a repository"
@@ -1299,7 +1299,7 @@ function WorkflowRefPicker({
       </button>
       {open && (
         <div
-          className="gh-repository-menu"
+          className="gh-repository-menu glass-3"
           id={id}
           role="dialog"
           aria-label="Choose a workflow ref"
