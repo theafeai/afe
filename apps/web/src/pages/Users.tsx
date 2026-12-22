@@ -590,8 +590,7 @@ function ToolPicker({
         disabled={disabled}
         onClick={() => (open ? close() : setOpen(true))}
       >
-        <span className="muted">Tool</span>
-        <ToolMark source={selected} />
+        <span className="muted">Tool</span> <ToolMark source={selected} />
         <strong>{toolLabel(selected)}</strong>
         {icons.chevrons}
       </button>
